@@ -30,22 +30,25 @@ go run examples/next_token.go
 
 ## GitHub
 
-Create a private repository named `ai-engineering-handbook` in your personal account, then initialize or push this project. For a new empty remote:
+The source of truth is the [Ai-engineering-handbook repository](https://github.com/suryateja619/Ai-engineering-handbook). Clone it to start work and use focused branches and pull requests.
 
 ```sh
-git init -b main
-git add .
-git commit -m "Initialize AI Engineering Academy"
-git remote add origin https://github.com/suryateja619/ai-engineering-handbook.git
-git push -u origin main
+git clone https://github.com/suryateja619/Ai-engineering-handbook.git
+cd Ai-engineering-handbook
+npm ci
+npm start
 ```
 
-If the remote already has a README, clone it and copy the source into the clone instead of force-pushing.
+## Public hosting
 
-## Hosting and offline reference
+The handbook is approved for public reading. The source repository can remain private when the GitHub plan supports Pages for private repositories.
 
-Build validation runs in GitHub Actions. **No deployment is enabled.** Do not publish private material via a public static host. Choose authenticated hosting before enabling remote access. GitHub Pages access rules depend on account and organization plan; a private Git repository is not itself a private site.
+- One-time configuration: repository **Settings → Pages → Build and deployment → Source → GitHub Actions**.
+- The `Deploy handbook to GitHub Pages` workflow builds and publishes only the generated static website from `main`. It can also be run manually from the Actions tab.
+- The workflow reads the site's origin and base path from GitHub Pages, so links, diagrams, and search resolve correctly on the project URL.
+- GitHub displays the final published URL in the Pages settings and successful deployment job.
+- Do not add confidential material, private data or secrets to the handbook. The website and its search index are public.
 
-The site supports a print stylesheet for browser Print / Save as PDF. Full book PDF automation and authenticated cross-device hosting are future milestones. Local search indexes documentation at build time and does not require an external search service.
+The site supports a print stylesheet for browser Print / Save as PDF. Full book PDF automation is a future milestone. Local search indexes documentation at build time and does not require an external search service.
 
 Customize content through pull requests. Follow AGENTS.md for consistent teaching style and validation.

@@ -7,7 +7,7 @@ export default {
   baseUrl: process.env.SITE_BASE_URL || '/',
   favicon: 'img/academy.svg',
   organizationName: 'suryateja619',
-  projectName: 'ai-engineering-handbook',
+  projectName: 'Ai-engineering-handbook',
   trailingSlash: true,
   onBrokenLinks: 'throw',
   markdown: {mermaid: true},
@@ -19,7 +19,7 @@ export default {
     highlightSearchTermsOnTargetPage: true,
   }]],
   presets: [['classic', {
-    docs: {sidebarPath: './sidebars.js', editUrl: 'https://github.com/suryateja619/ai-engineering-handbook/edit/main/'},
+    docs: {sidebarPath: './sidebars.js', editUrl: 'https://github.com/suryateja619/Ai-engineering-handbook/edit/main/'},
     blog: false,
     theme: {customCss: './src/css/custom.css'},
   }]],
@@ -30,7 +30,7 @@ export default {
       items: [
         {to: '/docs/roadmap', label: 'Handbook', position: 'left'},
         {to: '/docs/glossary', label: 'Glossary', position: 'left'},
-        {href: 'https://github.com/suryateja619/ai-engineering-handbook', label: 'GitHub', position: 'right'},
+        {href: 'https://github.com/suryateja619/Ai-engineering-handbook', label: 'GitHub', position: 'right'},
       ],
     },
     colorMode: {defaultMode: 'light', respectPrefersColorScheme: true},
