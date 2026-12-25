@@ -1,0 +1,209 @@
+---
+title: 1. Understanding AI and LLMs
+description: Learn what an LLM is, how it learns, what inference does, and why tools and agents exist.
+sidebar_label: 1. Understanding AI & LLMs
+---
+import TokenDemo from '@site/src/components/TokenDemo';
+import Quiz from '@site/src/components/Quiz';
+
+# 1. Understanding AI and large language models
+
+**Beginner · approximately 30 minutes · no prior AI knowledge required**
+
+A language model is not a database, a conventional rules engine, or an agent on its own. Understanding what it actually does is the foundation for every later topic.
+
+## Learning objectives
+
+- Distinguish AI, ML, deep learning, generative AI and LLMs.
+- Explain next-token prediction, training and inference.
+- Understand why fluent model output is not necessarily correct.
+- Describe the difference between a model and an agent.
+
+## 1. The AI family
+
+Artificial intelligence is an umbrella term for systems that perform tasks associated with intelligence. Machine learning learns patterns from data rather than requiring all rules to be explicitly programmed. Deep learning uses multiple layers of learned transformations. Generative AI produces new content. Modern generative LLMs typically belong to all these categories.
+
+```mermaid
+flowchart TD
+    A["Artificial intelligence"] --> B["Machine learning"]
+    A --> C["Rule-based / search systems"]
+    B --> D["Deep learning"]
+    B --> E["Other ML methods"]
+    D --> F["Modern deep generative models"]
+    D --> G["Classification / detection models"]
+    F --> H["Large language models"]
+    F --> I["Image and audio generation"]
+```
+
+This hierarchy is a simplified map, not a strict taxonomy of every possible AI technique.
+
+| Concept | Example |
+|---|---|
+| AI | Chess program using search |
+| ML | Spam classifier learning from examples |
+| Deep learning | Neural image recognition |
+| Generative AI | Text or image generator |
+| LLM | A model generating language or code |
+
+## 2. Traditional software versus machine learning
+
+In a typical software service, engineers specify the rules. In machine learning, engineers design the learning process and provide data; the fitted model captures patterns in its parameters.
+
+```mermaid
+flowchart TB
+    subgraph Traditional
+      A[Input data] --> C[Explicit rules]
+      C --> D[Result]
+    end
+    subgraph Learning
+      E[Training examples] --> F[Optimize parameters]
+      F --> G[Trained model]
+      H[New input] --> G
+      G --> I[Prediction]
+    end
+```
+
+Imagine a spam classifier. A rule-based implementation might flag any email containing a suspicious phrase. A learned classifier may instead consider relationships among many features learned from labeled examples. Both still rely on software; the difference is how the decision rule is obtained.
+
+## 3. What an LLM predicts
+
+A typical autoregressive generative language model takes context and estimates a probability distribution over possible next tokens. A token is a discrete piece of text, which may be an entire word, part of a word, punctuation or whitespace. The application selects a token according to a decoding policy, appends it, and repeats.
+
+<TokenDemo />
+
+```mermaid
+flowchart TD
+    A[Input text] --> B[Convert text to tokens]
+    B --> C[Model computes next-token scores]
+    C --> D[Decode scores and choose a token]
+    D --> E[Append token to context]
+    E --> F{Stop condition met?}
+    F -->|No| C
+    F -->|Yes| G[Return generated text]
+```
+
+The probabilities above are invented to demonstrate the concept. Actual models operate over a vocabulary and internal numerical representations. Modern assistants may also have separate mechanisms for reasoning, tools or multimodal inputs.
+
+## 4. Training versus inference
+
+During training, numerical parameters are adjusted to improve an objective, such as predicting the next token correctly on examples. During inference, the trained model processes a new input and generates an output without updating its weights in the normal request.
+
+```mermaid
+flowchart TB
+    subgraph Training
+      A[Training data] --> B[Model predictions]
+      B --> C[Measure error]
+      C --> D[Update parameters]
+      D --> B
+      D --> E[Trained model weights]
+    end
+    subgraph Inference
+      F[User prompt] --> G[Model computation]
+      E --> G
+      G --> H[Generated response]
+    end
+```
+
+Training is computationally costly. Inference is the everyday act of using the trained model. A conversation may provide new context without retraining the underlying model.
+
+:::note Analogy for a software engineer
+Treat weights as a learned configuration of billions of numerical operations, not as a table of human-authored rules or an indexed collection of documents. This analogy is imperfect, but it helps separate learned knowledge from an application database.
+:::
+
+## 5. Why a fluent answer can be wrong
+
+An LLM is optimized to generate plausible and useful output; this does not guarantee factual correctness. Information might be missing, outdated, ambiguous or misrepresented. A plausible but unsupported response is sometimes called a hallucination.
+
+Suppose someone asks for the current price of a stock. A standalone model with no live source cannot reliably know the current price. The solution is to retrieve it from an authorized source and supply the result to the model.
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant App as Application
+    participant LLM as Language model
+    participant API as Market data API
+    User->>App: What is the current price of AAPL?
+    App->>LLM: Prompt and available tool schemas
+    LLM-->>App: Request quote tool for AAPL
+    App->>API: Authorized quote request
+    API-->>App: Quote and timestamp
+    App->>LLM: Grounded tool result
+    LLM-->>App: Answer using the quote
+    App-->>User: Price and timestamp
+```
+
+The model requests the tool, but application code authorizes and executes it. An external tool result should still be validated for freshness and correctness. This is a preview of tool calling, not an implementation of a trading system.
+
+## 6. LLM versus agent
+
+An LLM performs model inference. An agent is an application or system that uses a model to dynamically choose actions toward a goal, with tools, state and feedback managed by software. A tool-using application can remain a fixed workflow; autonomy is a design choice, not a requirement.
+
+```mermaid
+flowchart TB
+    A[Goal] --> B[Application controller]
+    B --> C[LLM: propose next action]
+    C --> D{Action allowed?}
+    D -->|Yes| E[Execute tool]
+    E --> F[Observe result]
+    F --> B
+    D -->|No| G[Reject or request approval]
+    C -->|Done| H[Return answer]
+```
+
+For SwingEdge, think of a scanner as a tool. It can return structured stock data; an agent could decide to investigate a candidate further or request another approved data source. The deterministic calculations and permissions should stay in application code.
+
+## 7. Code walkthrough: a toy decoder
+
+The simplest decoding policy chooses the highest-scoring next token. This is called greedy decoding. Real model scores come from neural computation; these sample probabilities are hardcoded.
+
+```python
+probabilities = {"bug": 0.52, "issue": 0.25, "code": 0.15, "other": 0.08}
+next_token = max(probabilities, key=probabilities.get)
+print(next_token)  # bug
+```
+
+```go
+package main
+
+import "fmt"
+
+func main() {
+    words := []string{"bug", "issue", "code", "other"}
+    scores := []float64{0.52, 0.25, 0.15, 0.08}
+    best := 0
+    for i := range scores {
+        if scores[i] > scores[best] {
+            best = i
+        }
+    }
+    fmt.Println(words[best]) // bug
+}
+```
+
+This example demonstrates **selection**, not training, tokenization or a real LLM. The source repository includes a runnable Python example and a Go version. No API key or paid service is needed.
+
+## 8. Check your understanding
+
+<Quiz questions={[
+  {question:'How does learning differ from explicit rule-based programming?',options:['ML uses no software','ML fits patterns from data','Traditional software cannot process data'],correct:1,explanation:'ML learns a decision function from examples; software still implements the training and runtime.'},
+  {question:'What does a typical autoregressive LLM predict?',options:['A complete response in one step','The next token conditioned on context','The closest database record'],correct:1,explanation:'Generation repeats next-token prediction and decoding.'},
+  {question:'What normally happens when you send a prompt to an already-trained model?',options:['Inference','Training','Fine-tuning'],correct:0,explanation:'The trained parameters are used to compute an output.'},
+  {question:'Why connect a model to a market data API?',options:['To retrain model weights','To retrieve current, timestamped data','To automatically eliminate every mistake'],correct:1,explanation:'External data can ground a response; the application should still validate it.'},
+  {question:'What distinguishes an agent from an LLM alone?',options:['An agent uses a bigger model by definition','An agent can coordinate actions using a model, tools and feedback','An agent has no application code'],correct:1,explanation:'The model is part of a wider system that manages actions and feedback.'}
+]}/>
+
+## Key takeaways
+
+- AI, machine learning and LLMs overlap, but are not interchangeable.
+- A typical generative model predicts tokens conditioned on context.
+- Training changes weights; inference uses them.
+- Fluency does not guarantee truth.
+- Tools and retrieval help ground answers, while the application owns execution and permissions.
+
+**Next:** Tokens, tokenization and context windows. We will explore how text is represented, why a word is not always a token, and how context length affects applications.
+
+## Further reading
+
+- [Google Machine Learning Crash Course](https://developers.google.com/machine-learning/crash-course)
+- [Hugging Face LLM Course](https://huggingface.co/learn/llm-course/chapter1/1)
+- [Anthropic: Building effective agents](https://www.anthropic.com/research/building-effective-agents)
