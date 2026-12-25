@@ -16,7 +16,7 @@ The reader is an experienced software engineer who is beginning AI engineering. 
 ## Git and validation
 - Git is the single source of truth. Work on a scoped branch after bootstrap, inspect existing chapters, and issue a PR for changes.
 - Run npm ci, npm run build, npm test, and relevant example commands before requesting review. Do not commit node_modules, generated build files, secrets or personal data.
-- The owner has approved a public handbook website while the source repository remains private. Every published lesson and asset is public: use fictional or anonymized examples, never include employer-confidential material, tokens, credentials, personal information or private project data. Do not change repository visibility or enable a paid hosting plan without explicit owner approval.
+- The owner has approved a public source repository and a public handbook website. Every committed file, lesson and asset is public: use fictional or anonymized examples, never include employer-confidential material, tokens, credentials, personal information or private project data. Do not change repository visibility or enable a paid hosting plan without explicit owner approval.
 - Use no external analytics or externally hosted search index. Keep demos local unless specifically required.
 
 ## Review checklist

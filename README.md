@@ -41,7 +41,7 @@ npm start
 
 ## Public hosting
 
-The handbook is approved for public reading. The source repository can remain private when the GitHub plan supports Pages for private repositories.
+The handbook and source repository are public, using GitHub Pages on the free plan. Never commit personal information, secrets, or confidential employer material.
 
 - One-time configuration: repository **Settings → Pages → Build and deployment → Source → GitHub Actions**.
 - The `Deploy handbook to GitHub Pages` workflow builds and publishes only the generated static website from `main`. It can also be run manually from the Actions tab.
