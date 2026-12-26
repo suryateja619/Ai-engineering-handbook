@@ -14,6 +14,10 @@ This reference grows alongside the lessons. Terms marked as previews are introdu
 | Generative AI | Models that generate new content, such as text, images or audio. |
 | Large language model (LLM) | A large neural model trained to model language and related patterns. |
 | Token | A discrete unit in a model's input/output representation; often a piece of a word, punctuation or whitespace. |
+| Model | A learned or specified mathematical function that maps inputs to outputs. |
+| Training dataset | Examples used to fit a model; in supervised learning these include expected outputs (labels). |
+| Loss | A numerical measure of how far a model prediction is from the training objective. |
+| Optimization | A method for selecting or updating parameters to improve a training objective, such as reducing loss. |
 | Parameter / weight | A learned number inside a model that influences its computations. |
 | Training | Adjusting model parameters to optimize training objectives. |
 | Inference | Applying trained parameters to produce an output from new input. |

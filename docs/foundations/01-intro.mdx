@@ -5,10 +5,11 @@ sidebar_label: 1. Understanding AI & LLMs
 ---
 import TokenDemo from '@site/src/components/TokenDemo';
 import Quiz from '@site/src/components/Quiz';
+import {DeliveryTrainingDemo, DeliveryInferenceDemo} from '@site/src/components/DeliveryDemo';
 
 # 1. Understanding AI and large language models
 
-**Beginner · approximately 30 minutes · no prior AI knowledge required**
+**Beginner · approximately 40 minutes · no prior AI knowledge required**
 
 A language model is not a database, a conventional rules engine, or an agent on its own. Understanding what it actually does is the foundation for every later topic.
 
@@ -63,7 +64,68 @@ flowchart TB
     end
 ```
 
-Imagine a spam classifier. A rule-based implementation might flag any email containing a suspicious phrase. A learned classifier may instead consider relationships among many features learned from labeled examples. Both still rely on software; the difference is how the decision rule is obtained.
+### Example: building an email spam detector
+
+Imagine developing a backend service that categorizes email as spam or legitimate.
+
+**Approach A — traditional software.** The developer writes explicit business rules.
+
+```go
+func IsSpam(email Email) bool {
+    if strings.Contains(email.Subject, "You won") {
+        return true
+    }
+    if strings.Contains(email.Body, "Claim your prize") {
+        return true
+    }
+    return false
+}
+```
+
+This illustrative function assumes an Email type with Subject and Body fields and an import of the Go strings package.
+
+| Email content | Actual category | Rule-based result |
+|---|---|---|
+| Subject: You won $1,000! | Spam | Spam — correct |
+| Body: Claim your prize now | Spam | Spam — correct |
+| Subject: Team meeting tomorrow | Legitimate | Legitimate — correct |
+| Subject: Congratulations! Collect your reward | Spam | Legitimate — incorrect |
+
+The last email is spam, but the code misses it because neither rule matches. We could add another rule, test the change, and deploy it.
+
+**Approach B — supervised machine learning.** Instead of writing every decision rule, the engineers supply labeled examples of known spam and legitimate messages. A label is the expected result for each example.
+
+| Training example | Label |
+|---|---|
+| Claim your free reward | Spam |
+| Congratulations! You won | Spam |
+| Your pull request is approved | Legitimate |
+| Let's meet tomorrow | Legitimate |
+| Exclusive offer! Click here | Spam |
+
+This small dataset illustrates the idea; a real classifier needs substantially more representative data and independent evaluation.
+
+```mermaid
+flowchart TD
+    A[Historical emails with labels] --> B[Learning algorithm]
+    B --> C[Trained spam classifier]
+    D[New email: Collect your reward] --> C
+    C --> E[Estimated spam probability]
+    E --> F[Application applies policy]
+```
+
+The model can learn correlations between message features — words, phrases, sender characteristics and combinations of signals — and the spam label. It could estimate a 92% probability of spam for the new message even though that exact message never appeared in the dataset. The percentage is fictional, not an actual model measurement.
+
+The surrounding application still implements policy, for example, quarantine when the modeled spam probability exceeds a configured threshold. A prediction is not a guarantee: the model can misclassify legitimate email or miss spam.
+
+| | Traditional software | Machine learning |
+|---|---|---|
+| Decision logic | Explicit rules written by engineers | Patterns fitted from training examples |
+| Improving behavior | Revise rules and redeploy | Improve data, training, evaluation or parameters |
+| New inputs | Evaluate defined rules | Run inference with the trained model |
+| Typical failure | A rule fails to cover the case | A learned pattern fails to generalize |
+
+**The key difference is how the decision logic is obtained.** Machine learning still requires traditional software to implement training, serve predictions, validate results and enforce business rules.
 
 ## 3. What an LLM predicts
 
@@ -104,7 +166,117 @@ flowchart TB
     end
 ```
 
-Training is computationally costly. Inference is the everyday act of using the trained model. A conversation may provide new context without retraining the underlying model.
+### Example: predicting pizza delivery times
+
+Suppose we are building a service that estimates delivery time from a customer's distance. We have these historical examples:
+
+| Distance (miles) | Actual delivery time (minutes) |
+|---:|---:|
+| 1 | 15 |
+| 2 | 20 |
+| 3 | 25 |
+| 4 | 30 |
+| 5 | 35 |
+
+We choose a simple mathematical model:
+
+**Predicted time = base time + distance × time per mile**
+
+The base time and time per mile are the two adjustable parameters. The learning algorithm should discover suitable values from the examples rather than requiring us to hardcode them.
+
+#### Training: learn the parameters
+
+Start with arbitrary parameters, make predictions for the training examples, compare them with the known outcomes, and adjust the parameters to reduce an error measure. In this simple example, the correct fit is a base time of 10 minutes and a rate of 5 minutes per mile.
+
+<DeliveryTrainingDemo />
+
+Notice how the prediction line approaches the historical examples as the parameters change. At the final stage, the model fits all five training values exactly. That does not establish accuracy on real-world deliveries; we would evaluate the model on independent, representative test data.
+
+| Term | In our pizza example |
+|---|---|
+| Training dataset | Historical delivery distances and actual times |
+| Model | The mathematical function predicting delivery time |
+| Parameters / weights | Base time and time per mile |
+| Loss | A numerical measure of prediction error |
+| Optimization | The process of selecting or adjusting parameters to reduce loss |
+
+For a small model like this, we can demonstrate actual training with a simple search through candidate parameters. The following Python program tries combinations of base time and time per mile and keeps the pair that minimizes mean squared error.
+
+```python
+examples = [(1, 15), (2, 20), (3, 25), (4, 30), (5, 35)]
+
+def loss(base, rate):
+    return sum((base + rate * miles - actual)**2
+               for miles, actual in examples) / len(examples)
+
+base, rate = min(
+    ((b, r) for b in range(21) for r in range(11)),
+    key=lambda pair: loss(*pair),
+)
+print(base, rate)  # 10 5
+```
+
+This is a genuine, small parameter search, not how modern LLMs are trained. Large neural networks need much more efficient optimization methods.
+
+#### Inference: use the trained model
+
+Training is now finished. The two parameters are fixed at 10 and 5. A new customer is 6 miles away — a distance not included in the training examples.
+
+```python
+# Inference uses the parameters obtained by training.
+distance = 6
+predicted_minutes = base + rate * distance
+print(predicted_minutes)  # 40
+```
+
+The model predicts 40 minutes without updating its parameters.
+
+<DeliveryInferenceDemo />
+
+The input is different every time you move the slider. The learned parameters remain fixed. This is the fundamental distinction between training and inference.
+
+### The backend engineering perspective
+
+```mermaid
+flowchart TD
+    subgraph Training pipeline
+      T1[Historical data] --> T2[Training process]
+      T2 --> T3[Evaluate model]
+      T3 --> T4[Versioned model artifact]
+    end
+    subgraph Serving pipeline
+      Q[API request] --> I[Inference service]
+      T4 --> I
+      I --> R[API response]
+    end
+```
+
+| | Training | Inference |
+|---|---|---|
+| Purpose | Learn patterns | Apply learned patterns |
+| Parameters | Updated or selected | Normally unchanged |
+| Input | Training examples | New request |
+| Output | Trained model artifact | Prediction or generated response |
+| Execution | Periodic or as needed | Per request or batch |
+
+Think of training as a separate build-like process that produces a versioned model artifact; inference is serving that artifact in a runtime. Training is typically much more computationally expensive overall, although inference costs can also become large at scale.
+
+### How this applies to a language model
+
+A pizza model has two parameters. A modern LLM may have billions of learned parameters. Its training task is more complex, but the same distinction holds.
+
+```mermaid
+flowchart TD
+    A["Training text: The capital of France is Paris"] --> B["Predict next token from preceding context"]
+    B --> C["Compare scores with expected token: Paris"]
+    C --> D["Adjust model weights to reduce loss"]
+    D --> B
+    D --> E[Trained language model]
+    F["New user prompt: What is the capital of France?"] --> E
+    E --> G["Generate response using fixed weights"]
+```
+
+The diagram is a conceptual illustration, not an actual training trace. During a normal conversation with an LLM, the model receives new context and performs inference. Remembering something from earlier messages does not mean its parameters were retrained. Conversation context and learned model parameters are different things.
 
 :::note Analogy for a software engineer
 Treat weights as a learned configuration of billions of numerical operations, not as a table of human-authored rules or an indexed collection of documents. This analogy is imperfect, but it helps separate learned knowledge from an application database.
@@ -186,8 +358,12 @@ This example demonstrates **selection**, not training, tokenization or a real LL
 
 <Quiz questions={[
   {question:'How does learning differ from explicit rule-based programming?',options:['ML uses no software','ML fits patterns from data','Traditional software cannot process data'],correct:1,explanation:'ML learns a decision function from examples; software still implements the training and runtime.'},
+  {question:'A service uses twenty developer-written business rules to approve requests. What is it?',options:['Traditional rule-based software','A trained ML model'],correct:0,explanation:'The rules were explicitly programmed, rather than fitted to data.'},
+  {question:'A model adjusts its delivery-time parameters using historical examples. What is happening?',options:['Inference','Training'],correct:1,explanation:'Training selects or changes model parameters using data and an error measure.'},
+  {question:'A trained delivery model predicts the time for a new six-mile order without changing weights. What is happening?',options:['Training','Inference'],correct:1,explanation:'Inference applies fixed learned parameters to new input.'},
   {question:'What does a typical autoregressive LLM predict?',options:['A complete response in one step','The next token conditioned on context','The closest database record'],correct:1,explanation:'Generation repeats next-token prediction and decoding.'},
   {question:'What normally happens when you send a prompt to an already-trained model?',options:['Inference','Training','Fine-tuning'],correct:0,explanation:'The trained parameters are used to compute an output.'},
+  {question:'If an LLM uses information from earlier messages in a conversation, was it necessarily retrained?',options:['Yes','No'],correct:1,explanation:'Prior messages may be included in context while the model weights remain unchanged.'},
   {question:'Why connect a model to a market data API?',options:['To retrain model weights','To retrieve current, timestamped data','To automatically eliminate every mistake'],correct:1,explanation:'External data can ground a response; the application should still validate it.'},
   {question:'What distinguishes an agent from an LLM alone?',options:['An agent uses a bigger model by definition','An agent can coordinate actions using a model, tools and feedback','An agent has no application code'],correct:1,explanation:'The model is part of a wider system that manages actions and feedback.'}
 ]}/>
@@ -196,7 +372,9 @@ This example demonstrates **selection**, not training, tokenization or a real LL
 
 - AI, machine learning and LLMs overlap, but are not interchangeable.
 - A typical generative model predicts tokens conditioned on context.
-- Training changes weights; inference uses them.
+- Traditional rules are supplied by developers; machine learning fits patterns from data.
+- Training selects or changes model parameters; inference uses them to make predictions.
+- New conversation context is not the same as retraining model weights.
 - Fluency does not guarantee truth.
 - Tools and retrieval help ground answers, while the application owns execution and permissions.
 
