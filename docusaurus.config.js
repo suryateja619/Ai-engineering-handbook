@@ -1,7 +1,7 @@
 import {themes as prismThemes} from 'prism-react-renderer';
 
 export default {
-  title: 'AI Engineering Academy',
+  title: 'AI Engineering Handbook',
   tagline: 'From LLM fundamentals to production agentic systems',
   url: process.env.SITE_URL || 'http://localhost:3000',
   baseUrl: process.env.SITE_BASE_URL || '/',
@@ -25,7 +25,7 @@ export default {
   }]],
   themeConfig: {
     navbar: {
-      title: 'AI Engineering Academy',
+      title: 'AI Engineering Handbook',
       logo: {alt: '', src: 'img/academy.svg'},
       items: [
         {to: '/docs/roadmap', label: 'Handbook', position: 'left'},
@@ -34,8 +34,8 @@ export default {
       ],
     },
     colorMode: {defaultMode: 'light', respectPrefersColorScheme: true},
-    prism: {theme: prismThemes.github, darkTheme: prismThemes.dracula, additionalLanguages: ['go', 'python', 'bash']},
+    prism: {theme: prismThemes.github, darkTheme: prismThemes.dracula, additionalLanguages: ['go', 'python', 'bash', 'powershell']},
     mermaid: {theme: {light: 'neutral', dark: 'dark'}},
-    footer: {style: 'dark', copyright: 'AI Engineering Academy · Personal handbook'},
+    footer: {style: 'dark', copyright: 'AI Engineering Handbook'},
   },
 };

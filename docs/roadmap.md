@@ -11,7 +11,7 @@ Start as an AI beginner, leverage existing software engineering knowledge, and g
 
 ## Part I — LLM foundations
 
-1. [What are AI and large language models?](./foundations/01-intro.mdx)
+1. [Understanding AI and LLMs](./foundations/01-intro.mdx)
 2. Tokens, tokenization and context windows
 3. Transformers and attention
 4. Embeddings and representations
@@ -48,6 +48,8 @@ Start as an AI beginner, leverage existing software engineering knowledge, and g
 23. Agent state, memory and durable execution
 24. Multi-agent orchestration and agent-to-agent communication
 25. Human approval, failure handling and bounded autonomy
+
+**Suggested later reading:** [Building effective agents (Anthropic)](https://www.anthropic.com/research/building-effective-agents) — practical workflow and agent patterns, after completing the foundations and tool-calling lessons.
 
 ## Part VI — Agentic platform engineering
 

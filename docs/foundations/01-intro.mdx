@@ -1,28 +1,33 @@
 ---
 title: 1. Understanding AI and LLMs
 description: Learn what an LLM is, how it learns, what inference does, and why tools and agents exist.
-sidebar_label: 1. Understanding AI & LLMs
+sidebar_label: 1. Understanding AI and LLMs
+pagination_next: null
 ---
 import TokenDemo from '@site/src/components/TokenDemo';
 import Quiz from '@site/src/components/Quiz';
 import {DeliveryTrainingDemo, DeliveryInferenceDemo} from '@site/src/components/DeliveryDemo';
 
-# 1. Understanding AI and large language models
+# 1. Understanding AI and LLMs
 
-**Beginner · approximately 40 minutes · no prior AI knowledge required**
+**Beginner · approximately 30 minutes · no prior AI knowledge required**
 
-A language model is not a database, a conventional rules engine, or an agent on its own. Understanding what it actually does is the foundation for every later topic.
+**Prerequisites:** Basic software/API development. **Outcome:** Explain how an LLM works and inspect a model response with text, stop reason and [token](../glossary.md#token) usage. Allow extra time for one-time model setup.
+
+<small>Last reviewed and updated: December 25, 2026 · [Report feedback or an issue](https://github.com/suryateja619/Ai-engineering-handbook/issues)</small>
+
+A large language model (LLM) is not a database, rules engine, or [agent](../glossary.md#agent) on its own.
 
 ## Learning objectives
 
 - Distinguish AI, ML, deep learning, generative AI and LLMs.
-- Explain next-token prediction, training and inference.
+- Explain next-[token](../glossary.md#token) prediction, training and [inference](../glossary.md#inference).
 - Understand why fluent model output is not necessarily correct.
-- Describe the difference between a model and an agent.
+- Distinguish models from agents and inspect a real model API response.
 
 ## 1. The AI family
 
-Artificial intelligence is an umbrella term for systems that perform tasks associated with intelligence. Machine learning learns patterns from data rather than requiring all rules to be explicitly programmed. Deep learning uses multiple layers of learned transformations. Generative AI produces new content. Modern generative LLMs typically belong to all these categories.
+Artificial intelligence (AI) covers systems that perform tasks associated with intelligence. Machine learning (ML) fits patterns from data. Deep learning uses multi-layer neural networks. Generative AI produces new content. Modern generative LLMs typically belong to all these categories.
 
 ```mermaid
 flowchart TD
@@ -36,7 +41,7 @@ flowchart TD
     F --> I["Image and audio generation"]
 ```
 
-This hierarchy is a simplified map, not a strict taxonomy of every possible AI technique.
+This map shows common relationships, not strict nesting: not all deep learning is generative, some generative methods are not deep learning, and some LLMs are used for representation rather than generation.
 
 | Concept | Example |
 |---|---|
@@ -48,7 +53,7 @@ This hierarchy is a simplified map, not a strict taxonomy of every possible AI t
 
 ## 2. Traditional software versus machine learning
 
-In a typical software service, engineers specify the rules. In machine learning, engineers design the learning process and provide data; the fitted model captures patterns in its parameters.
+Traditional software uses engineer-written rules. In ML, a learning algorithm fits patterns from data.
 
 ```mermaid
 flowchart TB
@@ -66,70 +71,33 @@ flowchart TB
 
 ### Example: building an email spam detector
 
-Imagine developing a backend service that categorizes email as spam or legitimate.
+**Traditional software:** A developer defines explicit rules, such as the Go fragment below.
 
-**Approach A — traditional software.** The developer writes explicit business rules.
-
-```go
+```go title="Go — illustrative fragment (requires an Email type and strings import)"
 func IsSpam(email Email) bool {
-    if strings.Contains(email.Subject, "You won") {
-        return true
-    }
-    if strings.Contains(email.Body, "Claim your prize") {
-        return true
-    }
-    return false
+    return strings.Contains(email.Subject, "You won") ||
+        strings.Contains(email.Body, "Claim your prize")
 }
 ```
 
-This illustrative function assumes an Email type with Subject and Body fields and an import of the Go strings package.
-
 | Email content | Actual category | Rule-based result |
 |---|---|---|
-| Subject: You won $1,000! | Spam | Spam — correct |
-| Body: Claim your prize now | Spam | Spam — correct |
-| Subject: Team meeting tomorrow | Legitimate | Legitimate — correct |
-| Subject: Congratulations! Collect your reward | Spam | Legitimate — incorrect |
+| You won $1,000! (subject) | Spam | Spam — correct |
+| Claim your prize now (body) | Spam | Spam — correct |
+| Team meeting tomorrow (subject) | Legitimate | Legitimate — correct |
+| Congratulations! Collect your reward (subject) | Spam | Legitimate — incorrect |
 
-The last email is spam, but the code misses it because neither rule matches. We could add another rule, test the change, and deploy it.
+**Supervised ML:** Engineers provide labeled examples, and a learning algorithm fits a decision function. For instance, “Claim your free reward” is labeled spam, and “Your pull request is approved” is labeled legitimate. The model learns patterns that may generalize to new messages.
 
-**Approach B — supervised machine learning.** Instead of writing every decision rule, the engineers supply labeled examples of known spam and legitimate messages. A label is the expected result for each example.
-
-| Training example | Label |
-|---|---|
-| Claim your free reward | Spam |
-| Congratulations! You won | Spam |
-| Your pull request is approved | Legitimate |
-| Let's meet tomorrow | Legitimate |
-| Exclusive offer! Click here | Spam |
-
-This small dataset illustrates the idea; a real classifier needs substantially more representative data and independent evaluation.
-
-```mermaid
-flowchart TD
-    A[Historical emails with labels] --> B[Learning algorithm]
-    B --> C[Trained spam classifier]
-    D[New email: Collect your reward] --> C
-    C --> E[Estimated spam probability]
-    E --> F[Application applies policy]
-```
-
-The model can learn correlations between message features — words, phrases, sender characteristics and combinations of signals — and the spam label. It could estimate a 92% probability of spam for the new message even though that exact message never appeared in the dataset. The percentage is fictional, not an actual model measurement.
-
-The surrounding application still implements policy, for example, quarantine when the modeled spam probability exceeds a configured threshold. A prediction is not a guarantee: the model can misclassify legitimate email or miss spam.
-
-| | Traditional software | Machine learning |
-|---|---|---|
-| Decision logic | Explicit rules written by engineers | Patterns fitted from training examples |
-| Improving behavior | Revise rules and redeploy | Improve data, training, evaluation or parameters |
-| New inputs | Evaluate defined rules | Run inference with the trained model |
-| Typical failure | A rule fails to cover the case | A learned pattern fails to generalize |
-
-**The key difference is how the decision logic is obtained.** Machine learning still requires traditional software to implement training, serve predictions, validate results and enforce business rules.
+The application still owns policy: quarantine when predicted spam probability exceeds a threshold. Both approaches can make mistakes. **Rules are written; model parameters are fitted.**
 
 ## 3. What an LLM predicts
 
-A typical autoregressive generative language model takes context and estimates a probability distribution over possible next tokens. A token is a discrete piece of text, which may be an entire word, part of a word, punctuation or whitespace. The application selects a token according to a decoding policy, appends it, and repeats.
+A typical autoregressive generative language model predicts the next [token](../glossary.md#token) from its context (the input and tokens generated so far). A token may be a word, part of a word, punctuation or whitespace. The serving runtime selects a token using a decoding policy, appends it, and repeats.
+
+:::note Illustrative data and simulations
+Email labels, token probabilities, pizza data and the annotated API response are fictional examples. Training stages are hand-picked checkpoints, not optimizer measurements. The runnable Python programs perform real computation or make an actual configured request.
+:::
 
 <TokenDemo />
 
@@ -144,11 +112,9 @@ flowchart TD
     F -->|Yes| G[Return generated text]
 ```
 
-The probabilities above are invented to demonstrate the concept. Actual models operate over a vocabulary and internal numerical representations. Modern assistants may also have separate mechanisms for reasoning, tools or multimodal inputs.
-
 ## 4. Training versus inference
 
-During training, numerical parameters are adjusted to improve an objective, such as predicting the next token correctly on examples. During inference, the trained model processes a new input and generates an output without updating its weights in the normal request.
+During training, numerical parameters (or [weights](../glossary.md#weights)) are adjusted to improve an objective, such as next-token prediction. During [inference](../glossary.md#inference), the trained model processes input without updating those weights in a normal request.
 
 ```mermaid
 flowchart TB
@@ -168,7 +134,7 @@ flowchart TB
 
 ### Example: predicting pizza delivery times
 
-Suppose we are building a service that estimates delivery time from a customer's distance. We have these historical examples:
+A delivery service estimates time from distance using these example observations:
 
 | Distance (miles) | Actual delivery time (minutes) |
 |---:|---:|
@@ -178,35 +144,25 @@ Suppose we are building a service that estimates delivery time from a customer's
 | 4 | 30 |
 | 5 | 35 |
 
-We choose a simple mathematical model:
-
 **Predicted time = base time + distance × time per mile**
 
-The base time and time per mile are the two adjustable parameters. The learning algorithm should discover suitable values from the examples rather than requiring us to hardcode them.
+The two adjustable parameters are base time and time per mile.
 
 #### Training: learn the parameters
 
-Start with arbitrary parameters, make predictions for the training examples, compare them with the known outcomes, and adjust the parameters to reduce an error measure. In this simple example, the correct fit is a base time of 10 minutes and a rate of 5 minutes per mile.
+Start with arbitrary parameters, compare predictions with known outcomes, and adjust the parameters to reduce a loss (error measure). Here the model fits perfectly at a base time of 10 minutes and a rate of 5 minutes per mile.
 
 <DeliveryTrainingDemo />
 
-Notice how the prediction line approaches the historical examples as the parameters change. At the final stage, the model fits all five training values exactly. That does not establish accuracy on real-world deliveries; we would evaluate the model on independent, representative test data.
+Both the widget and the code below use **mean absolute error (MAE)**: the average absolute difference between predicted and actual times, in minutes. A perfect fit on training data does not establish accuracy on new deliveries.
 
-| Term | In our pizza example |
-|---|---|
-| Training dataset | Historical delivery distances and actual times |
-| Model | The mathematical function predicting delivery time |
-| Parameters / weights | Base time and time per mile |
-| Loss | A numerical measure of prediction error |
-| Optimization | The process of selecting or adjusting parameters to reduce loss |
+The following Python program performs optimization: it searches integer parameter pairs and selects the one that minimizes MAE.
 
-For a small model like this, we can demonstrate actual training with a simple search through candidate parameters. The following Python program tries combinations of base time and time per mile and keeps the pair that minimizes mean squared error.
-
-```python
+```python title="Python — fit the toy model"
 examples = [(1, 15), (2, 20), (3, 25), (4, 30), (5, 35)]
 
 def loss(base, rate):
-    return sum((base + rate * miles - actual)**2
+    return sum(abs(base + rate * miles - actual)
                for miles, actual in examples) / len(examples)
 
 base, rate = min(
@@ -216,24 +172,22 @@ base, rate = min(
 print(base, rate)  # 10 5
 ```
 
-This is a genuine, small parameter search, not how modern LLMs are trained. Large neural networks need much more efficient optimization methods.
+LLMs require more efficient optimization than this small grid search.
 
 #### Inference: use the trained model
 
-Training is now finished. The two parameters are fixed at 10 and 5. A new customer is 6 miles away — a distance not included in the training examples.
+Now use the fixed parameters for a new six-mile order.
 
-```python
-# Inference uses the parameters obtained by training.
+```python title="Python — standalone inference"
+base, rate = 10, 5  # Parameters learned above.
 distance = 6
 predicted_minutes = base + rate * distance
 print(predicted_minutes)  # 40
 ```
 
-The model predicts 40 minutes without updating its parameters.
-
 <DeliveryInferenceDemo />
 
-The input is different every time you move the slider. The learned parameters remain fixed. This is the fundamental distinction between training and inference.
+The input changes; the learned parameters stay fixed.
 
 ### The backend engineering perspective
 
@@ -263,30 +217,13 @@ Think of training as a separate build-like process that produces a versioned mod
 
 ### How this applies to a language model
 
-A pizza model has two parameters. A modern LLM may have billions of learned parameters. Its training task is more complex, but the same distinction holds.
-
-```mermaid
-flowchart TD
-    A["Training text: The capital of France is Paris"] --> B["Predict next token from preceding context"]
-    B --> C["Compare scores with expected token: Paris"]
-    C --> D["Adjust model weights to reduce loss"]
-    D --> B
-    D --> E[Trained language model]
-    F["New user prompt: What is the capital of France?"] --> E
-    E --> G["Generate response using fixed weights"]
-```
-
-The diagram is a conceptual illustration, not an actual training trace. During a normal conversation with an LLM, the model receives new context and performs inference. Remembering something from earlier messages does not mean its parameters were retrained. Conversation context and learned model parameters are different things.
-
-:::note Analogy for a software engineer
-Treat weights as a learned configuration of billions of numerical operations, not as a table of human-authored rules or an indexed collection of documents. This analogy is imperfect, but it helps separate learned knowledge from an application database.
-:::
+A pizza model has two parameters; an LLM may have billions. During a normal conversation, earlier messages are context, not retraining. Weights govern learned numerical operations; they are not an indexed collection of documents.
 
 ## 5. Why a fluent answer can be wrong
 
-An LLM is optimized to generate plausible and useful output; this does not guarantee factual correctness. Information might be missing, outdated, ambiguous or misrepresented. A plausible but unsupported response is sometimes called a hallucination.
+Generative LLMs commonly learn next-token prediction during pretraining. Post-training then shapes behavior toward objectives such as instruction-following and useful responses. Neither guarantees factual correctness. A **hallucination** is fluent, generated content that is false or unsupported by the available evidence; missing information alone is not a hallucination.
 
-Suppose someone asks for the current price of a stock. A standalone model with no live source cannot reliably know the current price. The solution is to retrieve it from an authorized source and supply the result to the model.
+For current stock prices, retrieve a quote from an authorized source rather than relying on the model alone.
 
 ```mermaid
 sequenceDiagram
@@ -304,7 +241,7 @@ sequenceDiagram
     App-->>User: Price and timestamp
 ```
 
-The model requests the tool, but application code authorizes and executes it. An external tool result should still be validated for freshness and correctness. This is a preview of tool calling, not an implementation of a trading system.
+The model requests the tool; application code authorizes and executes it, then validates the result for correctness and freshness.
 
 ## 6. LLM versus agent
 
@@ -322,72 +259,155 @@ flowchart TB
     C -->|Done| H[Return answer]
 ```
 
-For SwingEdge, think of a scanner as a tool. It can return structured stock data; an agent could decide to investigate a candidate further or request another approved data source. The deterministic calculations and permissions should stay in application code.
+For example, an agent may use a market-data scanner and request further approved data. Deterministic calculations and permissions stay in application code.
 
-## 7. Code walkthrough: a toy decoder
+<span id="7-code-walkthrough-a-toy-decoder" />
 
-The simplest decoding policy chooses the highest-probability next token. This is called greedy decoding. Real model scores come from neural computation; these sample probabilities are hardcoded.
+## 7. Code walkthrough: call a real model
 
-Suppose the context is **"The developer fixed the …"**. Our toy model supplies these possible next tokens and probabilities:
+Think of inference as an HTTP service: messages in, text and metadata out. We use the **chat-completions-compatible** format; not all provider APIs implement this contract.
 
-| Index | Candidate token | Probability |
-|---:|---|---:|
-| 0 | `bug` | 0.52 (52%) |
-| 1 | `issue` | 0.25 (25%) |
-| 2 | `code` | 0.15 (15%) |
-| 3 | `other` | 0.08 (8%) |
+### Request: messages in
 
-`bug` has the highest probability in this fictional distribution. It is not a programming error, a special keyword, or a guaranteed correct answer. It is just the selected candidate for this input.
-
-```python
-probabilities = {"bug": 0.52, "issue": 0.25, "code": 0.15, "other": 0.08}
-next_token = max(probabilities, key=probabilities.get)
-print("Selected token:", next_token)
-print(f"Selected probability: {probabilities[next_token]:.2f} ({probabilities[next_token]:.0%})")
-```
-
-```go
-package main
-
-import "fmt"
-
-func main() {
-    words := []string{"bug", "issue", "code", "other"}
-    scores := []float64{0.52, 0.25, 0.15, 0.08}
-    best := 0
-    for i := range scores {
-        if scores[i] > scores[best] {
-            best = i
-        }
+```json title="JSON — request body"
+{
+  "model": "your-configured-model",
+  "messages": [
+    {
+      "role": "system",
+      "content": "Answer in one short sentence."
+    },
+    {
+      "role": "user",
+      "content": "What is inference?"
     }
-    fmt.Println("Selected token:", words[best])
-    fmt.Printf("Selected probability: %.2f (%.0f%%)\n", scores[best], scores[best]*100)
+  ],
+  "max_completion_tokens": 128,
+  "stream": false
 }
 ```
 
-**Expected output (both programs):**
+- `model` selects the trained model to serve.
+- `messages` supplies the instructions and user input that contribute to the model's **context**. The serving system tokenizes these, including formatting overhead.
+- `max_completion_tokens` limits generated tokens (including reasoning tokens on models that support them); it is a cap, not a guarantee of length or cost.
 
-```text
-Selected token: bug
-Selected probability: 0.52 (52%)
+### Response: text and metadata out
+
+```json title="JSON — illustrative response (selected fields)"
+{
+  "choices": [
+    {
+      "message": {
+        "role": "assistant",
+        "content": "Inference uses a trained model to produce an output."
+      },
+      "finish_reason": "stop"
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 23,
+    "completion_tokens": 11,
+    "total_tokens": 34
+  }
+}
 ```
 
-In Python, `max(probabilities, key=probabilities.get)` returns the key with the highest value, not the value itself. In Go, the loop keeps the index of the largest probability. Since 0.52 is larger than every other score, `best` remains 0, `words[best]` returns `bug`, and `scores[best]` returns 0.52. If `issue` instead had the highest probability, greedy decoding would select `issue`.
+| Field | What to inspect |
+|---|---|
+| `choices[0].message.content` | Generated text; validate it before relying on it. |
+| `finish_reason` | Why generation ended: e.g. `stop` or `length` (output cap reached). |
+| `usage.prompt_tokens` | Input tokens, including message formatting. |
+| `usage.completion_tokens` | Generated tokens; may include reasoning tokens not visible in the text. |
+| `usage.total_tokens` | Input plus output token count, a useful usage metric. |
 
-This example demonstrates **selection**, not training, tokenization or a real LLM. The source repository includes a runnable Python example and a Go version. No API key or paid service is needed.
+For a paid service, a simple cost estimate is input tokens × input price per token + output tokens × output price per token. Actual billing can differ (caching, reasoning, provider-specific rates and other charges). A local model instead uses your machine's resources. API usage may be absent on some endpoints; never substitute guessed counts.
+
+### Run the example
+
+From the [source repository](https://github.com/suryateja619/Ai-engineering-handbook), run the [Python client](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/model_call.py). It uses only the standard library and calls your configured endpoint.
+
+Choose an endpoint and model. Below is a local Ollama example; use `ollama list` to obtain an installed model ID.
+
+```bash title="Shell — example local configuration"
+export LLM_API_URL=http://localhost:11434/v1/chat/completions
+export LLM_MODEL=your-installed-model
+python3 examples/model_call.py
+```
+
+<details>
+<summary>Windows PowerShell configuration</summary>
+
+```powershell title="PowerShell — same local configuration"
+$env:LLM_API_URL = "http://localhost:11434/v1/chat/completions"
+$env:LLM_MODEL = "your-installed-model"
+python examples/model_call.py
+```
+
+</details>
+
+Replace the placeholder model with your installed model's actual ID. For a hosted endpoint, set its full HTTPS URL, model ID, and `LLM_API_KEY` if required. Keep credentials out of commits. Paid calls may incur charges; the site itself makes no model requests.
+
+The client sends the request and prints actual fields. From the repository root, you can also call the same function in Python:
+
+```python title="Python — make and inspect an actual model call"
+import os
+from examples.model_call import call_model
+
+result = call_model(
+    "What is inference?",
+    api_url=os.environ["LLM_API_URL"],
+    model=os.environ["LLM_MODEL"],
+    api_key=os.getenv("LLM_API_KEY"),
+)
+print(result["text"])
+print(result["finish_reason"])
+print(result["usage"])
+```
+
+Your result will differ from the illustration.
+
+### Build exercise: predict, run, compare
+
+1. Run the client with its default prompt, “What is inference?” Record the text, finish reason and input/output token counts.
+2. **Predict first:** if you add “Explain using a pizza delivery example” to the user message, which token counts should change? Will the output necessarily get longer?
+3. Run again with only that message changed.
+
+```bash title="Shell — change a single input"
+python3 examples/model_call.py --prompt "What is inference? Explain using a pizza delivery example."
+```
+
+Compare actual usage with your prediction. The longer prompt generally increases input token count; output token count depends on the generated response and output cap. No model retraining occurs. If you do not have a running endpoint, inspect the illustrated response and try this experiment later.
+
+<details>
+<summary>Optional sidebar: greedy decoding in Python</summary>
+
+In the earlier next-token demo, the context “The developer fixed the …” gives `bug` a sample probability of 0.52, higher than the other candidates. Greedy decoding selects the maximum; other decoding policies can select a different token.
+
+```python title="Python — select and display the highest-probability token"
+scores = {"bug": .52, "issue": .25, "code": .15, "other": .08}
+token = max(scores, key=scores.get)
+print("Selected token:", token)
+print("Selected probability:", scores[token])
+```
+
+```text title="Expected output"
+Selected token: bug
+Selected probability: 0.52
+```
+
+This is selection from fixed, illustrative probabilities — not a model call. `bug` is the selected token, not an error or a probability. See the [standalone Python example](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/next_token.py).
+
+</details>
 
 ## 8. Check your understanding
 
 <Quiz questions={[
-  {question:'How does learning differ from explicit rule-based programming?',options:['ML uses no software','ML fits patterns from data','Traditional software cannot process data'],correct:1,explanation:'ML learns a decision function from examples; software still implements the training and runtime.'},
-  {question:'A service uses twenty developer-written business rules to approve requests. What is it?',options:['Traditional rule-based software','A trained ML model'],correct:0,explanation:'The rules were explicitly programmed, rather than fitted to data.'},
-  {question:'A model adjusts its delivery-time parameters using historical examples. What is happening?',options:['Inference','Training'],correct:1,explanation:'Training selects or changes model parameters using data and an error measure.'},
-  {question:'A trained delivery model predicts the time for a new six-mile order without changing weights. What is happening?',options:['Training','Inference'],correct:1,explanation:'Inference applies fixed learned parameters to new input.'},
-  {question:'What does a typical autoregressive LLM predict?',options:['A complete response in one step','The next token conditioned on context','The closest database record'],correct:1,explanation:'Generation repeats next-token prediction and decoding.'},
-  {question:'What normally happens when you send a prompt to an already-trained model?',options:['Inference','Training','Fine-tuning'],correct:0,explanation:'The trained parameters are used to compute an output.'},
-  {question:'If an LLM uses information from earlier messages in a conversation, was it necessarily retrained?',options:['Yes','No'],correct:1,explanation:'Prior messages may be included in context while the model weights remain unchanged.'},
-  {question:'Why connect a model to a market data API?',options:['To retrain model weights','To retrieve current, timestamped data','To automatically eliminate every mistake'],correct:1,explanation:'External data can ground a response; the application should still validate it.'},
-  {question:'What distinguishes an agent from an LLM alone?',options:['An agent uses a bigger model by definition','An agent can coordinate actions using a model, tools and feedback','An agent has no application code'],correct:1,explanation:'The model is part of a wider system that manages actions and feedback.'}
+  {question:'An email service approves requests using developer-written rules. A second service fits a function from labeled examples. Which is machine learning?',options:['The rule-based service','The service that fits from examples'],correct:1,explanation:'The difference is whether decision logic was explicitly written or fitted from data.'},
+  {question:'A delivery model tests new parameter values against historical delivery times. Later, it predicts a time using fixed parameters. What happened?',options:['Training, then inference','Inference, then training'],correct:0,explanation:'Training selects or updates parameters; inference applies them.'},
+  {question:'You append earlier chat messages to a new request and the model uses them in its answer. What changed?',options:['The model weights must have changed','The context supplied for inference changed'],correct:1,explanation:'Conversation history is input context, not evidence of retraining.'},
+  {question:'A model response reports finish_reason: length. What should the application do?',options:['Assume the answer is complete','Treat it as potentially truncated and handle it accordingly'],correct:1,explanation:'A length stop indicates that the response may have reached its output cap.'},
+  {question:'An assistant answers a current stock-price question without retrieving a quote. How can you improve reliability?',options:['Retrieve a fresh quote and validate its timestamp','Increase output tokens to guarantee the price'],correct:0,explanation:'A grounded answer requires current evidence; fluent text alone is not enough.'},
+  {question:'A model asks to call a protected market-data API. Who decides whether the call is authorized?',options:['The model, because it chose the action','The application, using its permissions and policies'],correct:1,explanation:'An agent uses the model to choose actions, but application code owns execution and permissions.'}
 ]}/>
 
 ## Key takeaways
@@ -400,10 +420,13 @@ This example demonstrates **selection**, not training, tokenization or a real LL
 - Fluency does not guarantee truth.
 - Tools and retrieval help ground answers, while the application owns execution and permissions.
 
-**Next:** Tokens, tokenization and context windows. We will explore how text is represented, why a word is not always a token, and how context length affects applications.
+:::info Lesson 2 — planned, not published yet
+Next: Tokens, tokenization and context windows. Until that lesson is available, read [Google's introduction to language models](https://developers.google.com/machine-learning/crash-course/llm) for a preview of token and context concepts. Return to the [learning roadmap](../roadmap.md) or consult the [glossary](../glossary.md).
+:::
 
 ## Further reading
 
-- [Google Machine Learning Crash Course](https://developers.google.com/machine-learning/crash-course)
-- [Hugging Face LLM Course](https://huggingface.co/learn/llm-course/chapter1/1)
-- [Anthropic: Building effective agents](https://www.anthropic.com/research/building-effective-agents)
+- [Google Machine Learning Crash Course](https://developers.google.com/machine-learning/crash-course) — for readers who want a more formal introduction to training, loss and evaluation.
+- [Hugging Face LLM Course, Chapter 1](https://huggingface.co/learn/llm-course/chapter1/1) — for engineers who want to see how language models are used in applications.
+- [Chat completions API reference](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create/) — inspect the request fields, finish reasons, and usage schema before making a hosted call.
+- [Ollama chat-completions compatibility](https://docs.ollama.com/api/openai-chat-completions) — for a local or compatible endpoint and supported fields.
