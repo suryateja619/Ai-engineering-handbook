@@ -1,10 +1,10 @@
-# AI Engineering Academy
+# AI Engineering Handbook
 
 A personal, visual, version-controlled handbook for learning AI engineering, from LLM fundamentals through production agentic platforms. Built with Docusaurus, MDX, native Mermaid, local search, and React.
 
 ## Read locally
 
-Requirements: Node.js 20+ (use the current LTS; CI uses Node 24), npm, Python 3 for examples; Go is optional.
+Requirements: Node.js 20+ (use the current LTS; CI uses Node 24), npm, Python 3 for examples.
 
 ```sh
 npm ci
@@ -18,14 +18,16 @@ Open http://localhost:3000 in your browser. For a production build: `npm run bui
 - `docs/roadmap.md` — 30-lesson plan, six phases.
 - `docs/foundations/01-intro.mdx` — complete first lesson with architecture, flows, sequence diagrams, an interactive demonstration and knowledge check.
 - `docs/glossary.md` — terminology reference.
-- `examples/` — Python and Go code.
+- `examples/` — Runnable Python code; Go fragments are labeled where used.
 - `src/components/` — reusable teaching components.
 - `AGENTS.md` — writing and contribution standards for humans and AI assistants.
 
 ```sh
 npm test
 python3 examples/next_token.py
-go run examples/next_token.go
+python3 examples/delivery_model.py
+# Optional: configure LLM_API_URL and LLM_MODEL before running a real model call.
+python3 examples/model_call.py
 ```
 
 ## GitHub

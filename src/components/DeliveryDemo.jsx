@@ -13,7 +13,7 @@ function DeliveryPlot({base, rate}) {
   const x = miles => 44 + 59 * miles;
   const y = minutes => 175 - 3.8 * minutes;
   return <svg className="delivery-plot" viewBox="0 0 365 220" role="img"
-    aria-label={`Historical deliveries from 1 to 5 miles are 15, 20, 25, 30, and 35 minutes. The current model is ${base} plus ${rate} minutes per mile.`}>
+    aria-label={`Example deliveries from 1 to 5 miles are 15, 20, 25, 30, and 35 minutes. The current model is ${base} plus ${rate} minutes per mile.`}>
     {[0, 10, 20, 30, 40].map(minutes =>
       <g key={minutes}>
         <line className="delivery-grid" x1={x(0)} y1={y(minutes)} x2={x(5)} y2={y(minutes)}/>
@@ -56,16 +56,15 @@ export function DeliveryTrainingDemo() {
     </div>
     <DeliveryPlot base={base} rate={rate}/>
     <div className="delivery-legend">
-      <span><i className="delivery-legend-dot" aria-hidden="true"/> Actual deliveries</span>
+      <span><i className="delivery-legend-dot" aria-hidden="true"/> Example deliveries</span>
       <span><i className="delivery-legend-line" aria-hidden="true"/> Model prediction</span>
     </div>
     <div className="delivery-results" aria-live="polite">
       <div><span>Predicted time for 5 miles</span><strong>{fiveMilePrediction} min</strong></div>
       <div><span>Actual delivery time</span><strong>35 min</strong></div>
       <div><span>Absolute error for 5 miles</span><strong>{Math.abs(35 - fiveMilePrediction)} min</strong></div>
-      <div><span>Mean absolute error (all five examples)</span><strong>{averageError} min</strong></div>
+      <div><span>Mean absolute error (MAE, five examples)</span><strong>{averageError} min</strong></div>
     </div>
-    <p className="lab-caption">The stages are hand-picked examples of improving weights, not measurements of an actual optimizer. The final line fits this deliberately simple dataset exactly.</p>
   </section>;
 }
 
@@ -91,6 +90,5 @@ export function DeliveryInferenceDemo() {
       <strong className="delivery-output-value">{predict(base, rate, distance)} minutes</strong>
       <span>Parameters unchanged: 10 min, 5 min/mile</span>
     </div>
-    <p className="lab-caption">The slider changes the input, not the weights. This is inference, even for new distances outside the five training examples. Real-world delivery times may not follow this simple relationship.</p>
   </section>;
 }

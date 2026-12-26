@@ -1,4 +1,4 @@
-# AI Engineering Academy contributor guide
+# AI Engineering Handbook contributor guide
 
 ## Audience and teaching standards
 The reader is an experienced software engineer who is beginning AI engineering. Introduce unfamiliar terms before using them. Prioritize intuition and accurate mental models over frameworks; add math progressively and explain each assumption. Never assume that a beginner knows model terminology.

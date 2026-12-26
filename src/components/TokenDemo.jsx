@@ -11,16 +11,18 @@ export default function TokenDemo(){
   const example=examples[entry];
   return <section className="learning-lab" aria-labelledby={id}>
     <h3 id={id}>Explore next-token prediction</h3>
-    <label htmlFor={id+'-prompt'}>Choose a prompt</label>
-    <select id={id+'-prompt'} value={entry} onChange={e=>setEntry(Number(e.target.value))}>
-      {examples.map((item,i)=><option key={item.prompt} value={i}>{item.prompt} …</option>)}
-    </select>
+    <fieldset className="prompt-options">
+      <legend>Choose a prompt</legend>
+      {examples.map((item,i)=><label key={item.prompt}>
+        <input type="radio" name={id+'-prompt'} checked={entry===i} onChange={()=>setEntry(i)}/>
+        <span>{item.prompt} …</span>
+      </label>)}
+    </fieldset>
     <p><strong>Context:</strong> {example.prompt}</p>
     {example.tokens.map(([token,pct])=><div key={token} className="prob-row">
       <span>{token.trim()}</span>
       <div className="prob-track" aria-hidden="true"><div className="prob-fill" style={{width:pct+'%'}}/></div>
       <span>{pct}%</span>
     </div>)}
-    <p className="lab-caption">Toy distributions, not measurements from a real model or tokenizer. The model predicts tokens (which may be word fragments), and a decoding strategy chooses one.</p>
   </section>;
 }

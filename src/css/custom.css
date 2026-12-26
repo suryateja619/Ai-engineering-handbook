@@ -124,3 +124,39 @@
 .delivery-output strong {font-size:1.2rem}
 .delivery-output .delivery-output-value {color:var(--ifm-color-primary);font-size:1.9rem;line-height:1.15;font-variant-numeric:tabular-nums}
 @media(max-width:420px) {.delivery-lab{padding:.9rem}.delivery-stages{grid-template-columns:repeat(2,minmax(0,1fr))}.delivery-results>div{font-size:.82rem}}
+
+/* Reading surfaces: controls remain usable without hover, and scroll is local. */
+.markdown .theme-code-block {min-width:0;max-width:100%;overflow:hidden}
+.markdown [class*="codeBlockContent"] {display:flex;flex-direction:column-reverse;min-width:0}
+.markdown [class*="codeBlockContent"] > pre {max-width:100%;overflow-x:auto}
+.markdown [class*="buttonGroup"] {position:static;justify-content:flex-end;align-items:center;padding:.25rem .5rem;border-bottom:1px solid var(--ifm-color-emphasis-200)}
+.markdown [class*="buttonGroup"] button {opacity:1!important;min-width:36px;min-height:36px;justify-content:center}
+.markdown [class*="buttonGroup"]:has(button[aria-label="Toggle word wrap"])::before {content:"Scroll ⇆ or wrap";font:500 .78rem/1.2 var(--ifm-font-family-base);color:var(--academy-muted);margin-right:auto;padding-left:.25rem}
+.markdown table {display:block;max-width:100%;overflow-x:auto}
+.markdown table th,.markdown table td {overflow-wrap:normal;vertical-align:top}
+.quiz-question,.prompt-options {border:0;padding:0;min-width:0;margin:1rem 0}
+.quiz-question legend,.prompt-options legend {font-weight:650;padding:0;margin:0 0 .55rem;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.quiz-options {border:1px solid var(--academy-border);border-radius:6px;padding:.5rem .8rem}
+.quiz-question label,.prompt-options label {display:flex;gap:.6rem;align-items:flex-start;margin:.45rem 0;line-height:1.45;cursor:pointer}
+.quiz-question input,.prompt-options input {margin-top:.2rem;flex-shrink:0;accent-color:var(--ifm-color-primary)}
+.quiz-question label span,.prompt-options label span {min-width:0}
+.prompt-options label {padding:.6rem;border:1px solid var(--academy-border);border-radius:6px}
+.prompt-options label:has(input:checked) {background:var(--academy-hero);border-color:var(--ifm-color-primary)}
+.quiz-feedback {margin:.6rem 0 .2rem;font-size:.92rem}
+.markdown .docusaurus-mermaid-container {max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}
+.markdown .docusaurus-mermaid-container > svg {max-width:none!important}
+@media(max-width:996px) {
+  .markdown table th,.markdown table td {min-width:8.5rem}
+  .markdown .theme-code-block pre,.markdown table,.markdown .docusaurus-mermaid-container {scrollbar-width:auto;scrollbar-color:var(--academy-muted) transparent}
+  .markdown .docusaurus-mermaid-container {padding-bottom:.5rem}
+}
+.readable-diagram,.readable-table {margin:1rem 0;min-width:0;max-width:100%}
+.markdown .diagram-scroll,.markdown .table-scroll {overflow-x:auto;max-width:100%;overscroll-behavior-x:contain;scrollbar-width:auto;scrollbar-color:var(--academy-muted) transparent}
+.markdown .diagram-scroll .docusaurus-mermaid-container {overflow:visible;max-width:none;padding:0}
+.markdown .diagram-scroll svg {display:block;margin:0 auto}
+.markdown .table-scroll table {display:table;width:100%;margin:0;max-width:none}
+.scroll-hint {color:var(--academy-muted);font-size:.8rem;margin:0 0 .25rem}
+.diagram-scroll:focus-visible,.table-scroll:focus-visible {outline:2px solid var(--ifm-color-primary);outline-offset:2px}
+@media(max-width:996px) {
+  .markdown [class*="buttonGroup"] button {min-width:44px;min-height:44px}
+}

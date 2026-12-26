@@ -13,19 +13,19 @@ const parts = [
 
 export default function Home() {
   return (
-    <Layout title="Your learning handbook" description="A practical, illustrated guide to AI engineering.">
+    <Layout title="AI Engineering Handbook" description="A practical, illustrated guide to AI engineering.">
       <main className="academy-home">
         <section className="academy-hero">
           <div className="academy-inner hero-grid">
             <div>
-              <div className="eyebrow">PERSONAL ENGINEERING HANDBOOK</div>
+              <div className="eyebrow">AI ENGINEERING HANDBOOK</div>
               <h1>Understand AI.<br/>Engineer agents.</h1>
               <p className="hero-lede">A guided learning path from your first language model to reliable, production-grade agentic systems. Built for experienced software engineers who are new to AI.</p>
               <div className="hero-actions">
                 <Link className="button button--primary button--lg" to="/docs/foundations/intro">Start lesson 1 →</Link>
                 <Link className="button button--secondary button--outline button--lg" to="/docs/roadmap">Explore curriculum</Link>
               </div>
-              <p className="hero-meta">30 planned lessons · Python & Go · diagrams & exercises</p>
+              <p className="hero-meta">30 planned lessons · Code · diagrams & exercises</p>
             </div>
             <div className="hero-diagram" aria-label="Learning path from a language model to grounded applications, agents and reliable platforms">
               <div className="diagram-label">THE LEARNING PATH</div>
