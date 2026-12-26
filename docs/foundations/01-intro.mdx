@@ -326,12 +326,24 @@ For SwingEdge, think of a scanner as a tool. It can return structured stock data
 
 ## 7. Code walkthrough: a toy decoder
 
-The simplest decoding policy chooses the highest-scoring next token. This is called greedy decoding. Real model scores come from neural computation; these sample probabilities are hardcoded.
+The simplest decoding policy chooses the highest-probability next token. This is called greedy decoding. Real model scores come from neural computation; these sample probabilities are hardcoded.
+
+Suppose the context is **"The developer fixed the …"**. Our toy model supplies these possible next tokens and probabilities:
+
+| Index | Candidate token | Probability |
+|---:|---|---:|
+| 0 | `bug` | 0.52 (52%) |
+| 1 | `issue` | 0.25 (25%) |
+| 2 | `code` | 0.15 (15%) |
+| 3 | `other` | 0.08 (8%) |
+
+`bug` has the highest probability in this fictional distribution. It is not a programming error, a special keyword, or a guaranteed correct answer. It is just the selected candidate for this input.
 
 ```python
 probabilities = {"bug": 0.52, "issue": 0.25, "code": 0.15, "other": 0.08}
 next_token = max(probabilities, key=probabilities.get)
-print(next_token)  # bug
+print("Selected token:", next_token)
+print(f"Selected probability: {probabilities[next_token]:.2f} ({probabilities[next_token]:.0%})")
 ```
 
 ```go
@@ -348,9 +360,19 @@ func main() {
             best = i
         }
     }
-    fmt.Println(words[best]) // bug
+    fmt.Println("Selected token:", words[best])
+    fmt.Printf("Selected probability: %.2f (%.0f%%)\n", scores[best], scores[best]*100)
 }
 ```
+
+**Expected output (both programs):**
+
+```text
+Selected token: bug
+Selected probability: 0.52 (52%)
+```
+
+In Python, `max(probabilities, key=probabilities.get)` returns the key with the highest value, not the value itself. In Go, the loop keeps the index of the largest probability. Since 0.52 is larger than every other score, `best` remains 0, `words[best]` returns `bug`, and `scores[best]` returns 0.52. If `issue` instead had the highest probability, greedy decoding would select `issue`.
 
 This example demonstrates **selection**, not training, tokenization or a real LLM. The source repository includes a runnable Python example and a Go version. No API key or paid service is needed.
 
