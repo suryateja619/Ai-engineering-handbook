@@ -6,4 +6,7 @@ def greedy_decode(probabilities: dict[str, float]) -> str:
     return max(probabilities, key=probabilities.__getitem__)
 
 if __name__ == "__main__":
-    print(greedy_decode({"bug": .52, "issue": .25, "code": .15, "other": .08}))
+    probabilities = {"bug": .52, "issue": .25, "code": .15, "other": .08}
+    next_token = greedy_decode(probabilities)
+    print("Selected token:", next_token)
+    print(f"Selected probability: {probabilities[next_token]:.2f} ({probabilities[next_token]:.0%})")

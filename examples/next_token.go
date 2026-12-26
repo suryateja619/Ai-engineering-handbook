@@ -11,5 +11,6 @@ func main() {
             best = i
         }
     }
-    fmt.Println(words[best])
+    fmt.Println("Selected token:", words[best])
+    fmt.Printf("Selected probability: %.2f (%.0f%%)\n", scores[best], scores[best]*100)
 }
