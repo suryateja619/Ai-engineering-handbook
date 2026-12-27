@@ -29,7 +29,7 @@ For example, the literal text `retrying` could be split into `retry` and `ing`, 
 
 The [context window](../glossary.md#context-window) constrains the sequence available to the model. Think of it as a bounded working set, not a database or durable memory. Instructions, conversation, retrieved evidence and tool schemas can all consume input tokens. Generated tokens also require space. Some APIs impose distinct input or output limits, and accounting for multimodal input and reasoning tokens can differ.
 
-A safe input budget is the supported context capacity minus the planned output allowance, plus a safety margin for provider-specific framing. Preserve the system policy and essential evidence; trim low-priority history rather than blindly cutting the newest text. Reject requests that cannot fit safely.
+A safe input budget is the supported context capacity minus the planned output allowance and minus a safety margin for provider-specific framing. Preserve the system policy and essential evidence; trim low-priority history rather than blindly cutting the newest text. Reject requests that cannot fit safely.
 
 ## Counting and cost
 
