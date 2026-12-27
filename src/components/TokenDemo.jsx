@@ -24,5 +24,6 @@ export default function TokenDemo(){
       <div className="prob-track" aria-hidden="true"><div className="prob-fill" style={{width:pct+'%'}}/></div>
       <span>{pct}%</span>
     </div>)}
+    <p className="lab-caption">Illustrative probabilities, not measured from a real model.</p>
   </section>;
 }
