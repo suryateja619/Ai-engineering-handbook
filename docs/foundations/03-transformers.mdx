@@ -7,7 +7,7 @@ import Quiz from '@site/src/components/Quiz';
 
 # 3. Transformers and attention
 
-**Beginner · approximately 30 minutes**
+**Beginner · approximately 10 minutes, plus exercises**
 
 **Prerequisites:** [Lesson 2: Tokens, tokenization and context windows](../foundations/02-tokens.mdx). **Outcome:** Explain how a transformer uses context to predict the next token.
 
@@ -21,7 +21,7 @@ import Quiz from '@site/src/components/Quiz';
 
 ## Why attention exists
 
-To predict a word in “The helpdesk ticket was reopened because it still failed,” the model needs information from surrounding tokens. A transformer represents each token as a vector and repeatedly updates these representations through layers. Attention is a learned mechanism for combining information from other positions according to their relevance for a computation.
+To predict a word in “The helpdesk ticket was reopened because it still failed,” the model needs information from surrounding tokens. A transformer represents each [token](../glossary.md#token) as a vector and repeatedly updates these representations through layers. Attention is a learned mechanism for combining information from other positions according to their relevance for a computation.
 
 At a high level, each position creates a query, key and value using learned matrices. A query is compared with keys; normalized similarity scores weight values. Multi-head attention allows several learned projections to contribute in parallel. Attention weights are not guaranteed explanations of a model's decisions.
 
@@ -35,6 +35,14 @@ During inference, the model often reuses cached key/value tensors from prior pos
 
 A model may focus on an old policy instead of a recent correction. Training shapes attention, but it does not certify source authority. For production applications, explicitly select trustworthy evidence and enforce policy in application code.
 
+## Embeddings feed attention
+
+An [embedding](../glossary.md#embedding) and attention do different jobs. The input embedding is a learned lookup: the same token ID always starts as the same vector, whatever surrounds it. Attention then mixes in the surrounding positions, so “ticket” ends up with a different vector in “support ticket” and “train ticket”.
+
+A **causal mask** enforces the left-to-right rule. Before the softmax, every score that points at a future position is set to negative infinity, so its weight becomes zero. In a four-token prompt, token 2 can use tokens 1 and 2, never 3 or 4.
+
+Full attention compares each position with every permitted position, so the work grows roughly with the square of the sequence length: doubling a prompt about quadruples the comparisons. This is one reason long prompts cost time and memory even when most of the text is irrelevant.
+
 ## How the pieces fit together
 
 ```mermaid
@@ -47,6 +55,8 @@ flowchart TD
  F --> G[Decode next token]
 ```
 
+*Token vectors pass through repeated attention and feed-forward layers, which produce a score for each possible next token.*
+
 ## Engineering example
 
 Think of attention as a weighted lookup inside the model, not a SQL SELECT. The example below manually combines two values using query/key similarity. Real attention operates on vectors, per head and per layer.
@@ -57,9 +67,9 @@ Think of attention as a weighted lookup inside the model, not a SQL SELECT. The 
 The Python example is runnable with Python 3 and the standard library. It uses fictional records and deterministic inputs, not measured model output. It makes no network calls and incurs no API charges.
 :::
 
-Run `python3 examples/lessons/lesson_03.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_03.py)). Read the code before running it. The assertions encode the expected behavior.
+Run `python3 examples/lessons/lesson_03.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_03.py)). Read the code before running it. The assertions encode the expected behavior, so if you change an input, update the matching assertion too.
 
-```python title="lesson_03.py"
+```python title="Python — one attention step (lesson_03.py)"
 import math
 query = 2.0
 keys = [1.0, 0.0]

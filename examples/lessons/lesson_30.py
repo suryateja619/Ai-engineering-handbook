@@ -1,3 +1,4 @@
+import json
 from hashlib import sha256
 
 tickets = {"T1": {"tenant": "A", "status": "open"}}
@@ -17,14 +18,14 @@ def prepare(run, tenant, ticket_id):
 
 def payload_hash(state):
     fields = (state["run"], state["tenant"], state["ticket"], state["body"])
-    import json
     return sha256(json.dumps(fields).encode()).hexdigest()
 
 def submit(state, verified_approval):
     key = (state["tenant"], state["run"], "submit")
     if verified_approval != payload_hash(state):
         raise PermissionError("invalid approval")
-    if tickets[state["ticket"]]["tenant"] != state["tenant"]:
+    ticket = tickets.get(state["ticket"])
+    if not ticket or ticket["tenant"] != state["tenant"]:
         raise PermissionError("tenant denied")
     if key in effects and effects[key] != verified_approval:
         raise ValueError("operation key conflict")

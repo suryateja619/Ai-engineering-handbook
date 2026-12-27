@@ -7,7 +7,7 @@ import Quiz from '@site/src/components/Quiz';
 
 # 24. Multi-agent orchestration and agent-to-agent communication
 
-**Intermediate · approximately 30 minutes**
+**Intermediate · approximately 10 minutes, plus exercises**
 
 **Prerequisites:** [Lesson 23: Agent state, memory and durable execution](../agents/23-durable-state.mdx). **Outcome:** Compare a single agent, supervisor-worker and peer collaboration.
 
@@ -29,7 +29,7 @@ In a supervisor-worker pattern the supervisor delegates scoped tasks and combine
 
 Send a task ID, goal, allowed scope, input references, expected output schema, deadline and budget. Return results with provenance, status and uncertainty. Do not forward the entire parent's context or secrets by default. The coordinator validates worker outputs and tracks completion, conflicts and failed delegates.
 
-MCP provides interoperability for tools and context; agent-to-agent protocols such as A2A focus on task and message exchange among independently operated agents. A2A can advertise agent capabilities with an Agent Card and exchange messages, tasks or artifacts. Neither protocol gives another agent automatic trust. Use version-compatible SDKs and enforce identity, scope and cancellation.
+[MCP](../glossary.md#mcp) provides interoperability for tools and context; agent-to-agent protocols such as A2A focus on task and message exchange among independently operated agents. A2A can advertise agent capabilities with an Agent Card and exchange messages, tasks or artifacts. Neither protocol gives another agent automatic trust. Use version-compatible SDKs and enforce identity, scope and cancellation.
 
 ## How the pieces fit together
 
@@ -43,9 +43,11 @@ flowchart TD
  E --> F[Approval if needed]
 ```
 
+*Two workers gather separate facts. The supervisor validates both before drafting.*
+
 ## Engineering example
 
-Two fictional workers return scoped evidence. The supervisor accepts only output with the expected task and source. The sample is synchronous for clarity; it is not an A2A implementation.
+Two fictional workers return scoped evidence. The supervisor accepts only output with the expected task and source that arrived within its deadline and call budget. The sample is synchronous for clarity; it is not an A2A implementation.
 
 ## Build exercise
 
@@ -53,26 +55,45 @@ Two fictional workers return scoped evidence. The supervisor accepts only output
 The Python example is runnable with Python 3 and the standard library. It uses fictional records and deterministic inputs, not measured model output. It makes no network calls and incurs no API charges.
 :::
 
-Run `python3 examples/lessons/lesson_24.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_24.py)). Read the code before running it. The assertions encode the expected behavior.
+Run `python3 examples/lessons/lesson_24.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_24.py)). Read the code before running it. The assertions encode the expected behavior, so if you change an input, update the matching assertion too.
 
-```python title="lesson_24.py"
-assigned = {"ticket": "T1", "policy": "P2"}
+```python title="Python — validate worker results (lesson_24.py)"
+assigned = {
+    "ticket": {"source": "T1", "deadline_ms": 500, "budget": 2},
+    "policy": {"source": "P2", "deadline_ms": 500, "budget": 2},
+}
 results = [
-    {"task": "ticket", "source": "T1", "fact": "open"},
-    {"task": "policy", "source": "P2", "fact": "reply within 24h"},
+    {"task": "ticket", "source": "T1", "fact": "open", "elapsed_ms": 120, "calls": 1},
+    {"task": "policy", "source": "P2", "fact": "reply within 24h",
+     "elapsed_ms": 300, "calls": 2},
 ]
-validated = {}
-for result in results:
-    task = result["task"]
-    if assigned.get(task) != result["source"] or task in validated:
-        raise ValueError("unexpected or duplicate result")
-    validated[task] = result["fact"]
-assert validated.keys() == assigned.keys()
-print(validated)
+
+def accept(results):
+    validated = {}
+    for result in results:
+        task = result["task"]
+        contract = assigned.get(task)
+        if not contract or contract["source"] != result["source"] or task in validated:
+            raise ValueError("unexpected or duplicate result")
+        if (result["elapsed_ms"] > contract["deadline_ms"]
+                or result["calls"] > contract["budget"]):
+            raise TimeoutError("deadline or budget exceeded")
+        validated[task] = result["fact"]
+    if validated.keys() != assigned.keys():
+        raise ValueError("missing result")
+    return validated
+
+print(accept(results))
+try:
+    accept([results[0], dict(results[1], elapsed_ms=900)])
+except TimeoutError:
+    print("Late result rejected")
+else:
+    raise AssertionError("late result accepted")
 ```
 
 1. Change a source to an unassigned ID and verify rejection.
-2. Remove one worker output and choose a timeout/fallback policy instead of pretending success.
+2. Remove one worker output and confirm it is rejected. Then choose a fallback policy instead of pretending success.
 3. Estimate whether parallel retrieval with one controller would be simpler.
 
 
@@ -89,8 +110,7 @@ print(validated)
 
 ## Further reading
 
-- [Building effective agents](https://www.anthropic.com/research/building-effective-agents) — Compare deterministic workflow patterns with dynamic agents.
-- [A2A core concepts](https://a2a-protocol.org/latest/topics/key-concepts/) — Read agent cards, tasks, messages and artifacts.
-- [MCP architecture](https://modelcontextprotocol.io/docs/2026-07-28/learn/architecture) — Understand the current protocol layers and roles.
+- [How we built our multi-agent research system](https://www.anthropic.com/engineering/multi-agent-research-system) — Benefits, costs and failures from a real system.
+- [A2A core concepts](https://a2a-protocol.org/latest/topics/key-concepts/) — Agent cards, tasks, messages and artifacts.
 
 **Next:** [Lesson 25: Human approval, failure handling and bounded autonomy](../agents/25-bounded-autonomy.mdx).

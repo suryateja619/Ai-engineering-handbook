@@ -96,3 +96,15 @@ An explicit pass/fail decision based on quality, safety and operational metrics.
 | Canary | A limited release used to detect problems before full rollout. See [Lesson 28](./platform/28-evaluation-gates.mdx). |
 
 [Return to the learning roadmap](./roadmap.md).
+| Causal mask | Blocks attention to future positions so each token depends only on earlier ones. See [Lesson 3](./foundations/03-transformers.mdx). |
+| Server-sent events (SSE) | A text format for sending a series of events over one HTTP response. See [Lesson 9](./applications/09-streaming-cost.mdx). |
+| BM25 | A lexical ranking function that favors rare matching terms and adjusts for document length. See [Lesson 11](./context/11-vector-search.mdx). |
+| HNSW and IVF | Two ANN index designs: a layered neighbor graph, and clusters of vectors. See [Lesson 11](./context/11-vector-search.mdx). |
+| Reciprocal rank fusion (RRF) | Combines ranked lists using positions instead of raw scores. See [Lesson 11](./context/11-vector-search.mdx). |
+| Elicitation | An MCP server asking the user for missing input through the client. See [Lesson 18](./mcp/18-primitives.mdx). |
+| PKCE | An OAuth protection that makes a stolen authorization code unusable without a secret verifier. See [Lesson 19](./mcp/19-transport-security.mdx). |
+| Token passthrough | Forwarding a token to a service it was not issued for; forbidden by MCP. See [Lesson 19](./mcp/19-transport-security.mdx). |
+| Confused deputy | A trusted service tricked into using its own authority for someone else. See [Lesson 19](./mcp/19-transport-security.mdx). |
+| Model gateway | A shared service that routes model calls and enforces limits, cost and fallback rules. See [Lesson 26](./platform/26-runtime.mdx). |
+| MicroVM | A small virtual machine that gives each workload its own guest kernel. See [Lesson 26](./platform/26-runtime.mdx). |
+| Token exchange | Swapping one token for a narrower one, for example so an agent can act for a user. See [Lesson 27](./platform/27-identity-governance.mdx). |

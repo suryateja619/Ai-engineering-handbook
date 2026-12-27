@@ -5,7 +5,7 @@ description: A thirty-lesson curriculum from LLM basics to production agentic pl
 
 # Learning roadmap
 
-Start as an AI beginner and use your existing software engineering knowledge to build toward production agentic platforms. Each session is approximately 30 minutes; optional provider setup, labs and the capstone may take longer.
+Start as an AI beginner and use your existing software engineering knowledge to build toward production agentic platforms. Lesson 1 takes approximately 30 minutes. Later lessons take approximately 10–15 minutes to read, plus their exercises; the capstone and optional provider setup take longer.
 
 **Available: all 30 lessons.** Read in order or revisit the topics relevant to your work. A fictional support assistant connects the applied examples; no real customer records or paid API access are required for the offline labs.
 

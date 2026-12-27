@@ -7,7 +7,7 @@ import Quiz from '@site/src/components/Quiz';
 
 # 8. Function calling and tool execution
 
-**Applied · approximately 30 minutes**
+**Applied · approximately 10 minutes, plus exercises**
 
 **Prerequisites:** [Lesson 7: Sampling, temperature and structured outputs](../applications/07-structured-outputs.mdx). **Outcome:** Describe the model-to-tool-call round trip.
 
@@ -31,6 +31,50 @@ Expose narrow business operations such as get_ticket instead of arbitrary SQL or
 
 When one call's arguments depend on another result, execute sequentially. Independent authorized reads can run concurrently within budgets. Set a maximum number of calls, timeout and fallback.
 
+## The round trip on the wire
+
+These are the selected fields for a chat-completions-compatible API. First, the application describes the tool:
+
+```json title="JSON — tool definition in the request"
+{
+  "tools": [{
+    "type": "function",
+    "function": {
+      "name": "get_ticket",
+      "description": "Read the status of one support ticket.",
+      "parameters": {
+        "type": "object",
+        "properties": {"ticket_id": {"type": "string"}},
+        "required": ["ticket_id"],
+        "additionalProperties": false
+      }
+    }
+  }]
+}
+```
+
+The model replies with a proposal instead of text, and `finish_reason` is `tool_calls`:
+
+```json title="JSON — illustrative assistant message"
+{
+  "role": "assistant",
+  "content": null,
+  "tool_calls": [{
+    "id": "call_1",
+    "type": "function",
+    "function": {"name": "get_ticket", "arguments": "{\"ticket_id\": \"T1\"}"}
+  }]
+}
+```
+
+Notice that `arguments` is a **string containing JSON**, not an object. It can be malformed or contain fields you never defined, so parse it, handle the parse error, then validate. After running the tool, append the assistant message and one result for each call:
+
+```json title="JSON — tool result message"
+{"role": "tool", "tool_call_id": "call_1", "content": "{\"status\": \"open\"}"}
+```
+
+Send the whole list back and the model writes its answer or proposes another call. The model remembers nothing between requests: if the assistant message or a matching `tool_call_id` is missing, the API typically rejects the request.
+
 ## How the pieces fit together
 
 ```mermaid
@@ -50,9 +94,11 @@ sequenceDiagram
  A-->>U: Status
 ```
 
+*The model only proposes the call. The application authorizes it, runs it and returns the result.*
+
 ## Engineering example
 
-A fictional ticket lookup exposes one allowed operation. The lab uses a model-proposed fixture and trusted identity, not a real model call.
+A fictional ticket lookup exposes one allowed operation. The lab starts after the JSON string has been parsed. It uses a model-proposed fixture and trusted identity, not a real model call.
 
 ## Build exercise
 
@@ -60,9 +106,9 @@ A fictional ticket lookup exposes one allowed operation. The lab uses a model-pr
 The Python example is runnable with Python 3 and the standard library. It uses fictional records and deterministic inputs, not measured model output. It makes no network calls and incurs no API charges.
 :::
 
-Run `python3 examples/lessons/lesson_08.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_08.py)). Read the code before running it. The assertions encode the expected behavior.
+Run `python3 examples/lessons/lesson_08.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_08.py)). Read the code before running it. The assertions encode the expected behavior, so if you change an input, update the matching assertion too.
 
-```python title="lesson_08.py"
+```python title="Python — dispatch a tool call safely (lesson_08.py)"
 tickets = {"T1": {"tenant": "A", "status": "open"}}
 def dispatch(call, tenant):
     if call.get("name") != "get_ticket":
@@ -88,6 +134,7 @@ else:
 1. Predict the two results.
 2. Change the tool name to delete_ticket and verify rejection.
 3. Sketch how a request ID and tool call ID correlate the result in the next model request.
+4. Optional: configure the endpoint from Lesson 1, then run `python3 examples/live_labs.py tools` ([source](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/live_labs.py)). It completes a real round trip; find the string-encoded arguments and the matching call ID. Paid endpoints may charge for each call.
 
 
 
@@ -103,8 +150,7 @@ else:
 
 ## Further reading
 
-- [OpenAI chat completions reference](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create/) — One concrete provider contract; compare field names with your chosen API.
-- [Function calling guide](https://developers.openai.com/api/docs/guides/function-calling/) — Inspect one provider’s tool schema and result round trip.
-- [OWASP GenAI Security Project](https://genai.owasp.org/) — Review prompt injection, excessive agency and other application risks.
+- [Function calling guide](https://developers.openai.com/api/docs/guides/function-calling/) — The full round trip in one provider’s API.
+- [Writing tools for agents](https://www.anthropic.com/engineering/writing-tools-for-agents) — How names, descriptions and results affect tool use.
 
 **Next:** [Lesson 9: Streaming, caching, latency and cost](../applications/09-streaming-cost.mdx).

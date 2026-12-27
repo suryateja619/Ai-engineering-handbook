@@ -7,7 +7,7 @@ import Quiz from '@site/src/components/Quiz';
 
 # 26. Runtime, isolation and scaling
 
-**Production design · approximately 30 minutes**
+**Production design · approximately 10 minutes, plus exercises**
 
 **Prerequisites:** [Lesson 25: Human approval, failure handling and bounded autonomy](../agents/25-bounded-autonomy.mdx). **Outcome:** Distinguish agent control plane from execution data plane.
 
@@ -21,7 +21,7 @@ import Quiz from '@site/src/components/Quiz';
 
 ## Runtime is the execution environment
 
-An agent platform separates management concerns from active runs. A control plane may register agent versions, configure tools, policies, credentials and rollout rules. The execution data plane accepts a run, loads the approved configuration, schedules work, calls models and tools, persists state and reports results. This is an architectural pattern rather than a mandatory product layout.
+An agent platform separates management concerns from active runs. A control plane may register agent versions, configure tools, policies, credentials and rollout rules. The execution data plane accepts a run, loads the approved configuration, schedules work, calls models and tools, persists [state](../glossary.md#durable-state) and reports results. This is an architectural pattern rather than a mandatory product layout.
 
 A durable queue decouples admission from worker availability. Model calls and tool operations can have different latency and resource profiles. Assign each run a tenant, scoped identity, deadline and budget; workers should use a lease/checkpoint and reconcile before retrying effects. Workers waiting for approval should not reserve scarce compute indefinitely.
 
@@ -30,6 +30,28 @@ A durable queue decouples admission from worker availability. Model calls and to
 Isolation is about blast radius: process/container boundaries, network egress policy, file permissions, workload identity, quotas and secret scope. A namespace alone is not always a hard security boundary; Kubernetes multi-tenancy depends on the threat model. For sensitive or untrusted code execution, use stronger sandboxing, separate workers or nodes and narrow network access.
 
 Scale on queue age/depth, active runs, model/tool rate limits, worker saturation and p95 latency. More workers can worsen downstream rate limiting. Use admission control, per-tenant quotas, backpressure and bounded retries. Avoid noisy-neighbor effects and distinguish queued time from execution time. Actual sizing depends on traffic distribution and downstream capacity.
+
+## The model gateway
+
+Once several agents call several models, put one service between them. A **model gateway** gives every call the same controls, so each team does not rebuild them:
+
+- **Routing:** choose a model by task, data class, region and price.
+- **Fallback:** try an approved alternative when a provider fails. Test it first, because a different model can change behavior, tool-call format or context limits.
+- **Rate limits:** share a provider quota fairly between tenants, counting tokens as well as requests.
+- **Cost control:** check the budget before a call and record actual usage after it.
+- **Credentials:** keep provider keys in one place, away from agents.
+
+Fallback has two traps. Retrying in the client, the gateway and the SDK multiplies: three attempts at each layer can become 27 calls. Also, a sensitive request must not fall back to a provider that is not approved for that data. The gateway is a shared dependency, so it needs its own redundancy and monitoring.
+
+## Choosing an isolation level
+
+| Boundary | Protects against | Typical use |
+|---|---|---|
+| Container | Accidental interference; the host kernel is shared | Your own trusted code |
+| Sandboxed container (gVisor) | Many kernel attacks, by handling system calls in user space | Less trusted tools |
+| MicroVM (Firecracker) | Kernel sharing, by giving each workload its own guest kernel | Model-generated or customer code |
+
+Isolation does not limit what an allowed credential can do. Combine it with blocked outbound network access, short-lived credentials and a disposable file system.
 
 ## How the pieces fit together
 
@@ -45,6 +67,8 @@ flowchart TD
  W --> O[Telemetry]
 ```
 
+*Runs pass admission into a queue. Isolated workers reach models and tools only through gateways.*
+
 ## Engineering example
 
 An illustrative scheduler has worker capacity and downstream capacity. The admission check caps concurrent work at the stricter limit; it is not a load test or a full fair scheduler.
@@ -55,16 +79,17 @@ An illustrative scheduler has worker capacity and downstream capacity. The admis
 The Python example is runnable with Python 3 and the standard library. It uses fictional records and deterministic inputs, not measured model output. It makes no network calls and incurs no API charges.
 :::
 
-Run `python3 examples/lessons/lesson_26.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_26.py)). Read the code before running it. The assertions encode the expected behavior.
+Run `python3 examples/lessons/lesson_26.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_26.py)). Read the code before running it. The assertions encode the expected behavior, so if you change an input, update the matching assertion too.
 
-```python title="lesson_26.py"
+```python title="Python — admission check (lesson_26.py)"
 worker_slots = 12
 provider_slots = 8
 tenant_limit = 3
 requested = 10
 active_for_tenant = 1
-admitted = min(requested, worker_slots, provider_slots,
-               tenant_limit - active_for_tenant)
+# max(0, ...) covers a tenant already over a limit that was lowered.
+admitted = max(0, min(requested, worker_slots, provider_slots,
+                      tenant_limit - active_for_tenant))
 queued = requested - admitted
 print("Admitted:", admitted, "Queued:", queued)
 assert admitted == 2 and queued == 8
@@ -88,8 +113,8 @@ assert admitted == 2 and queued == 8
 
 ## Further reading
 
-- [Kubernetes multi-tenancy](https://kubernetes.io/docs/concepts/security/multi-tenancy/) — Understand isolation limits and tenant controls.
-- [Kubernetes resource quotas](https://kubernetes.io/docs/concepts/policy/resource-quotas/) — Explore namespaces and aggregate resource quota controls.
-- [OpenTelemetry documentation](https://opentelemetry.io/docs/) — Study tracing, metrics, context propagation and instrumentation.
+- [Kubernetes multi-tenancy](https://kubernetes.io/docs/concepts/security/multi-tenancy/) — Isolation limits and tenant controls.
+- [gVisor documentation](https://gvisor.dev/docs/) — How a user-space kernel sandboxes containers.
+- [Firecracker](https://firecracker-microvm.github.io/) — MicroVMs for running untrusted code.
 
 **Next:** [Lesson 27: Agent identity, access and governance](../platform/27-identity-governance.mdx).

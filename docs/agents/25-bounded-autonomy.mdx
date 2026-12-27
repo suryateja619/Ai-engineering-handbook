@@ -7,7 +7,7 @@ import Quiz from '@site/src/components/Quiz';
 
 # 25. Human approval, failure handling and bounded autonomy
 
-**Intermediate · approximately 30 minutes**
+**Intermediate · approximately 10 minutes, plus exercises**
 
 **Prerequisites:** [Lesson 24: Multi-agent orchestration and agent-to-agent communication](../agents/24-multi-agent.mdx). **Outcome:** Classify actions by impact and decide when approval is needed.
 
@@ -21,7 +21,7 @@ import Quiz from '@site/src/components/Quiz';
 
 ## Autonomy is a policy choice
 
-An agent may be allowed to read authorized records and draft a response without interruption, while sending replies, granting access or deleting records requires stronger checks. Define risk tiers by side effects, reversibility, data sensitivity and impact. Avoid unnecessary approvals for low-risk reads, but require explicit decision for high-risk actions. Some actions should be prohibited regardless of approval by an ordinary user.
+An [agent](../glossary.md#agent) may be allowed to read authorized records and draft a response without interruption, while sending replies, granting access or deleting records requires stronger checks. Define risk tiers by side effects, reversibility, data sensitivity and impact. Avoid unnecessary approvals for low-risk reads, but require explicit decision for high-risk actions. Some actions should be prohibited regardless of approval by an ordinary user.
 
 An approval is not a generic “yes.” Bind it to run ID, caller with approval authority, operation, exact payload or cryptographic digest, expiry and intended target. Re-check authorization and current state when executing; if the payload changed, the old approval does not apply. Record the approval event and resulting operation ID.
 
@@ -46,9 +46,11 @@ flowchart TD
  E --> H[Record result or reconcile]
 ```
 
+*Risky actions wait for an approval that matches the exact request. Everything else is executed or denied.*
+
 ## Engineering example
 
-The approval fixture binds a draft to its payload digest. Production systems also verify signer identity, expiry, authorization and transactional operation state.
+The approval fixture binds the run, operation, target, approver and payload digest. You add expiry in exercise 2. Production systems must also verify that a trusted service issued the approval and record its use in a transaction.
 
 ## Build exercise
 
@@ -56,25 +58,32 @@ The approval fixture binds a draft to its payload digest. Production systems als
 The Python example is runnable with Python 3 and the standard library. It uses fictional records and deterministic inputs, not measured model output. It makes no network calls and incurs no API charges.
 :::
 
-Run `python3 examples/lessons/lesson_25.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_25.py)). Read the code before running it. The assertions encode the expected behavior.
+Run `python3 examples/lessons/lesson_25.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_25.py)). Read the code before running it. The assertions encode the expected behavior, so if you change an input, update the matching assertion too.
 
-```python title="lesson_25.py"
+```python title="Python — bind an approval to an action (lesson_25.py)"
 from hashlib import sha256
 def digest(body):
     return sha256(body.encode()).hexdigest()
 
 draft = "Reply to T1: case remains open."
-approval = {"run": "R1", "hash": digest(draft)}
-def approved(run, body):
-    return approval["run"] == run and approval["hash"] == digest(body)
+approvers = {"lead-7"}  # Identities allowed to approve this operation
+approval = {"run": "R1", "operation": "submit_reply", "target": "T1",
+            "approver": "lead-7", "hash": digest(draft)}
 
-assert approved("R1", draft)
-assert not approved("R2", draft)
-assert not approved("R1", draft + " Grant admin.")
-print("Changed payload and run rejected")
+def approved(run, operation, target, body):
+    return (approval["approver"] in approvers
+            and (approval["run"], approval["operation"], approval["target"])
+            == (run, operation, target)
+            and approval["hash"] == digest(body))
+
+assert approved("R1", "submit_reply", "T1", draft)
+assert not approved("R2", "submit_reply", "T1", draft)
+assert not approved("R1", "submit_reply", "T9", draft)
+assert not approved("R1", "submit_reply", "T1", draft + " Grant admin.")
+print("Changed run, target and payload rejected")
 ```
 
-1. Predict which of the three `approved(...)` calls returns true.
+1. Predict which of the four `approved(...)` calls returns true.
 2. Add an expiry timestamp and reject expired approvals.
 3. Design how the UI distinguishes a draft, a pending action and a successfully submitted reply.
 
@@ -92,7 +101,6 @@ print("Changed payload and run rejected")
 
 ## Further reading
 
-- [Building effective agents](https://www.anthropic.com/research/building-effective-agents) — Compare deterministic workflow patterns with dynamic agents.
-- [OWASP GenAI Security Project](https://genai.owasp.org/) — Review prompt injection, excessive agency and other application risks.
+- [OWASP: Excessive Agency](https://genai.owasp.org/llmrisk/llm062025-excessive-agency/) — Risks from too much functionality, permission or autonomy.
 
 **Next:** [Lesson 26: Runtime, isolation and scaling](../platform/26-runtime.mdx).

@@ -7,7 +7,7 @@ import Quiz from '@site/src/components/Quiz';
 
 # 7. Sampling, temperature and structured outputs
 
-**Applied · approximately 30 minutes**
+**Applied · approximately 10 minutes, plus exercises**
 
 **Prerequisites:** [Lesson 6: Messages, prompts and instruction hierarchy](../applications/06-messages.mdx). **Outcome:** Interpret temperature and top-p as decoding controls.
 
@@ -29,7 +29,44 @@ Tune based on task. Classification can favor low variability; creative alternati
 
 For a backend integration, ask for a structured response with constrained fields and allowed values. Some providers offer schema-constrained decoding; JSON mode may only guarantee well-formed JSON under documented conditions. Neither guarantees that the object fulfills business semantics. Handle refusal, truncation, missing fields, unsupported schemas and provider errors.
 
-Validate shape, allowed values and domain rules. “Priority: high” can be valid JSON yet incorrect. The trusted code that opens a case or sends a notification must enforce permissions and idempotency.
+Validate shape, allowed values and domain rules. “Priority: high” can be valid JSON yet incorrect. The trusted code that opens a case or sends a notification must enforce permissions and [idempotency](../glossary.md#idempotency).
+
+## What a schema request looks like
+
+With chat-completions-compatible APIs that support it, the schema travels in `response_format`:
+
+```json title="JSON — request a constrained object"
+{
+  "temperature": 0,
+  "response_format": {
+    "type": "json_schema",
+    "json_schema": {
+      "name": "ticket_triage",
+      "strict": true,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "category": {"type": "string", "enum": ["access", "hardware"]},
+          "priority": {"type": "string", "enum": ["low", "high"]}
+        },
+        "required": ["category", "priority"],
+        "additionalProperties": false
+      }
+    }
+  }
+}
+```
+
+In strict mode the decoder can only choose tokens that keep the output valid against the schema. OpenAI's strict mode requires every field to be listed in `required` and `additionalProperties` to be `false`, and it supports a subset of JSON Schema. A refusal arrives in a separate `refusal` field, and a response cut off by the output cap can still be incomplete, so check both before parsing.
+
+| Parameter | Typical range | Use |
+|---|---|---|
+| `temperature` | 0 to 2 in OpenAI's API | Flatten or sharpen the distribution |
+| `top_p` | 0 to 1 | Limit sampling to the most likely tokens; adjust this or temperature, not both |
+| `seed` | integer | Best-effort repeatability only, where supported |
+| `logprobs` | true or false | Return token log probabilities, where supported |
+
+Some reasoning models accept only the default temperature. Token log probabilities show how likely the text was, not how likely it is to be true.
 
 ## How the pieces fit together
 
@@ -42,6 +79,8 @@ flowchart TD
  D -->|Invalid| F[Bounded retry or fallback]
 ```
 
+*Generated output is parsed and validated first. Valid output still goes through a business policy check.*
+
 ## Engineering example
 
 The assistant must output a support category from a small enum. The fixture tests valid structure and a malicious extra field. The validation function is intentionally small; a production system could use JSON Schema or a typed validator.
@@ -52,9 +91,9 @@ The assistant must output a support category from a small enum. The fixture test
 The Python example is runnable with Python 3 and the standard library. It uses fictional records and deterministic inputs, not measured model output. It makes no network calls and incurs no API charges.
 :::
 
-Run `python3 examples/lessons/lesson_07.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_07.py)). Read the code before running it. The assertions encode the expected behavior.
+Run `python3 examples/lessons/lesson_07.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_07.py)). Read the code before running it. The assertions encode the expected behavior, so if you change an input, update the matching assertion too.
 
-```python title="lesson_07.py"
+```python title="Python — validate structured output (lesson_07.py)"
 import json
 def parse(raw):
     data = json.loads(raw)
@@ -75,7 +114,7 @@ else:
 
 1. Change a valid enum to an invalid value and check the exception.
 2. Try a truncated JSON string; decide whether to retry or route to a human.
-3. Optional: request the same category several times with a configured provider; compare actual variability and its documented schema support.
+3. Optional: configure the endpoint from Lesson 1, then run `python3 examples/live_labs.py sample` ([source](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/live_labs.py)). It repeats one request five times at two temperatures; compare how many distinct answers you get. Paid endpoints may charge for each call.
 
 
 
@@ -91,7 +130,7 @@ else:
 
 ## Further reading
 
-- [OpenAI chat completions reference](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create/) — One concrete provider contract; compare field names with your chosen API.
-- [Structured outputs guide](https://developers.openai.com/api/docs/guides/structured-outputs/) — See one provider’s schema and refusal handling.
+- [Structured outputs guide](https://developers.openai.com/api/docs/guides/structured-outputs/) — Supported schema features, refusals and edge cases.
+- [Chat completions reference](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create/) — Check parameter ranges and model restrictions.
 
 **Next:** [Lesson 8: Function calling and tool execution](../applications/08-function-calling.mdx).

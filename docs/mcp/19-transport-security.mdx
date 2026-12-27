@@ -7,7 +7,7 @@ import Quiz from '@site/src/components/Quiz';
 
 # 19. Transports, authorization and security
 
-**Applied · approximately 30 minutes**
+**Applied · approximately 10 minutes, plus exercises**
 
 **Prerequisites:** [Lesson 18: Tools, resources and prompts](../mcp/18-primitives.mdx). **Outcome:** Compare local stdio with remote Streamable HTTP.
 
@@ -21,7 +21,7 @@ import Quiz from '@site/src/components/Quiz';
 
 ## How messages travel
 
-MCP separates data-layer protocol semantics from transport. With stdio, a host commonly launches a local server subprocess and exchanges framed protocol messages over standard input/output; diagnostic logs belong outside protocol stdout. With Streamable HTTP, requests travel to a remote or local HTTP endpoint and responses may stream. SDKs may support older transports for compatibility; use the applicable edition.
+[MCP](../glossary.md#mcp) separates data-layer protocol semantics from transport. With stdio, a host commonly launches a local server subprocess and exchanges newline-delimited JSON-RPC messages over standard input and output; logs go to stderr, because any other text on stdout corrupts the protocol. With Streamable HTTP, requests travel to a remote or local HTTP endpoint and responses may stream. An older transport, usually called HTTP+SSE, is deprecated; you may still meet it in existing servers.
 
 Choice depends on process ownership, deployment topology, authentication and operational needs. A local process inherits capabilities from its runtime, which can be dangerous if it can read every file. A remote server needs TLS, endpoint verification, timeouts and protection against abuse. Do not expose a local server to a network just for convenience.
 
@@ -30,6 +30,51 @@ Choice depends on process ownership, deployment topology, authentication and ope
 Authentication establishes who or what is calling. Authorization determines whether that caller may perform this operation on this record. Remote MCP authorization schemes can use OAuth-based access tokens according to the protocol and server configuration; use supported SDKs, validate token audience, issuer, signature and expiry, and request narrow scopes. Do not forward an incoming credential to unrelated downstream services; obtain a properly scoped credential for that service.
 
 For stdio, configure environment credentials carefully and isolate the process. For Streamable HTTP, servers must validate the `Origin` header to prevent DNS rebinding (a malicious web page reaching a local server through the browser), and local servers should bind only to localhost. Authenticate remote callers and enforce resource-level ACLs in handlers. Logs must redact secrets. Untrusted tool results can still contain prompt injection. The local sandbox and network gateway should enforce independent limits.
+
+## How a client gets a token
+
+For protected HTTP servers, MCP builds on OAuth 2.1. The MCP server is a resource server: it accepts tokens but does not issue them. Authorization is optional in the protocol, and stdio servers take credentials from their environment instead.
+
+```mermaid
+sequenceDiagram
+ participant C as MCP client
+ participant S as MCP server
+ participant A as Authorization server
+ C->>S: Request without a token
+ S-->>C: 401 and metadata URL
+ C->>S: Fetch resource metadata
+ S-->>C: Authorization server address
+ C->>A: Sign-in with PKCE and resource
+ A-->>C: Authorization code
+ C->>A: Code, verifier and resource
+ A-->>C: Access token for this server
+ C->>S: Request with bearer token
+```
+
+*An unauthenticated request tells the client where to sign in. The client then gets a token that is valid only for this server.*
+
+The first response points to the metadata and names the scope needed:
+
+```http title="HTTP — illustrative challenge"
+HTTP/1.1 401 Unauthorized
+WWW-Authenticate: Bearer resource_metadata="https://mcp.example.com/.well-known/oauth-protected-resource",
+                         scope="ticket:read"
+```
+
+| Mechanism | Problem it solves |
+|---|---|
+| Protected resource metadata (RFC 9728) | The client learns which authorization server to trust |
+| PKCE | A stolen authorization code is useless without the client's secret verifier |
+| `resource` parameter (RFC 8707) | The token is issued for one named server |
+| Audience check on the server | A token meant for another service is rejected |
+
+If a valid token lacks a scope, the server should return `403` with `error="insufficient_scope"`, and the client can ask for more access at that point. Start narrow rather than requesting everything up front.
+
+## Two attacks to recognize
+
+**Token passthrough** is accepting a token that was issued for something else and forwarding it to a downstream API. The specification forbids it: audience checks stop working and the audit trail shows the wrong caller. The server should obtain its own token for the downstream service.
+
+**Confused deputy** is a trusted service being tricked into using its own authority for an attacker. An MCP proxy that uses one shared client ID with a third-party API is exposed: a user's earlier consent can be reused to approve an attacker's client. The proxy must ask for consent separately for each client.
 
 ## How the pieces fit together
 
@@ -42,6 +87,8 @@ flowchart TD
  D -->|Denied| F[Safe error and audit]
 ```
 
+*Each request passes authentication and then authorization before it reaches a backend.*
+
 ## Engineering example
 
 The fixture shows claims already verified by a hypothetical authentication layer. Never use this dictionary test to validate an actual access token.
@@ -52,9 +99,9 @@ The fixture shows claims already verified by a hypothetical authentication layer
 The Python example is runnable with Python 3 and the standard library. It uses fictional records and deterministic inputs, not measured model output. It makes no network calls and incurs no API charges.
 :::
 
-Run `python3 examples/lessons/lesson_19.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_19.py)). Read the code before running it. The assertions encode the expected behavior.
+Run `python3 examples/lessons/lesson_19.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_19.py)). Read the code before running it. The assertions encode the expected behavior, so if you change an input, update the matching assertion too.
 
-```python title="lesson_19.py"
+```python title="Python — check tenant and scope (lesson_19.py)"
 def authorize(verified_claims, tenant, scope):
     return (verified_claims["tenant"] == tenant
             and scope in verified_claims["scopes"])
@@ -84,8 +131,9 @@ print("Read allowed; cross-tenant and write denied")
 
 ## Further reading
 
-- [MCP architecture](https://modelcontextprotocol.io/docs/2026-07-28/learn/architecture) — Understand the current protocol layers and roles.
-- [Official MCP Go SDK](https://go.sdk.modelcontextprotocol.io/) — Explore the same concepts in Go.
-- [OWASP GenAI Security Project](https://genai.owasp.org/) — Review prompt injection, excessive agency and other application risks.
+- [MCP authorization](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization) — The full OAuth flow and its requirements.
+- [MCP security best practices](https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/security_best_practices) — Confused deputy, token passthrough and other attacks.
+- [RFC 8707: Resource Indicators](https://www.rfc-editor.org/rfc/rfc8707.html) — Requesting a token for one service.
+- [RFC 9728: Protected Resource Metadata](https://www.rfc-editor.org/rfc/rfc9728.html) — How a client finds the authorization server.
 
 **Next:** [Lesson 20: Build and inspect a minimal MCP server](../mcp/20-mcp-server-lab.mdx).

@@ -7,7 +7,7 @@ import Quiz from '@site/src/components/Quiz';
 
 # 13. Chunking, indexing and retrieval quality
 
-**Applied · approximately 30 minutes**
+**Applied · approximately 10 minutes, plus exercises**
 
 **Prerequisites:** [Lesson 12: Retrieval-augmented generation (RAG)](../context/12-rag.mdx). **Outcome:** Choose chunk boundaries that retain enough local meaning.
 
@@ -29,7 +29,7 @@ A production parser must handle tables, lists, code, PDFs and malformed input. V
 
 Treat an index as a derived projection. The authoritative record lives elsewhere. Build deterministic IDs from source/version and chunk identity. When an article is revised or deleted, update or remove its old chunks; design incremental ingestion, reconciliation and retries so stale data cannot linger forever. Embedding version changes require a migration strategy and regression evaluation.
 
-Evaluate several chunking settings on the same query set. Measure recall, grounding, token usage, latency and duplicate rate. Do not treat a single chunk-size setting as universal. A chronological handbook might chunk by headings, while a conversation benefits from turn boundaries and timestamps.
+Evaluate several chunking settings on the same query set. Measure recall, [grounding](../glossary.md#grounding), token usage, latency and duplicate rate. Do not treat a single chunk-size setting as universal. A chronological handbook might chunk by headings, while a conversation benefits from turn boundaries and timestamps.
 
 ## How the pieces fit together
 
@@ -43,6 +43,8 @@ flowchart TD
  E --> G[Retrieval evaluation]
 ```
 
+*Each source is parsed, chunked and embedded into a versioned index. Updates and deletions must reach that index too.*
+
 ## Engineering example
 
 This word-window lab uses simple overlap to show boundary effects. Real systems use model tokens and structured parsing, not whitespace counts.
@@ -53,9 +55,9 @@ This word-window lab uses simple overlap to show boundary effects. Real systems 
 The Python example is runnable with Python 3 and the standard library. It uses fictional records and deterministic inputs, not measured model output. It makes no network calls and incurs no API charges.
 :::
 
-Run `python3 examples/lessons/lesson_13.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_13.py)). Read the code before running it. The assertions encode the expected behavior.
+Run `python3 examples/lessons/lesson_13.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_13.py)). Read the code before running it. The assertions encode the expected behavior, so if you change an input, update the matching assertion too.
 
-```python title="lesson_13.py"
+```python title="Python — split text into chunks (lesson_13.py)"
 def chunk(words, size, overlap):
     if not 0 <= overlap < size:
         raise ValueError("invalid overlap")
@@ -89,7 +91,6 @@ assert len(chunks) == 3
 
 ## Further reading
 
-- [Sentence Transformers documentation](https://www.sbert.net/) — Learn embedding and reranking options.
-- [OWASP GenAI Security Project](https://genai.owasp.org/) — Review prompt injection, excessive agency and other application risks.
+- [Contextual retrieval](https://www.anthropic.com/engineering/contextual-retrieval) — Add document context to each chunk, with measured retrieval results.
 
 **Next:** [Lesson 14: Context engineering and memory](../context/14-context-memory.mdx).

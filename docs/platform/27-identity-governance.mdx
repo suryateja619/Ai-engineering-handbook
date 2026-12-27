@@ -7,7 +7,7 @@ import Quiz from '@site/src/components/Quiz';
 
 # 27. Agent identity, access and governance
 
-**Production design · approximately 30 minutes**
+**Production design · approximately 10 minutes, plus exercises**
 
 **Prerequisites:** [Lesson 26: Runtime, isolation and scaling](../platform/26-runtime.mdx). **Outcome:** Distinguish user, workload and delegated identities.
 
@@ -21,7 +21,7 @@ import Quiz from '@site/src/components/Quiz';
 
 ## Whose authority is used?
 
-A user initiates a task; a workload identity identifies the agent runtime; a delegated credential may represent authorized actions on the user's behalf. These identities are distinct. Avoid a universal service token that lets every agent read and mutate everything. A tool should receive the least privilege needed and check the target resource and action against tenant, actor and applicable policy.
+A user initiates a task; a [workload identity](../glossary.md#agent-identity) identifies the agent runtime; a delegated credential may represent authorized actions on the user's behalf. These identities are distinct. Avoid a universal service token that lets every agent read and mutate everything. A tool should receive the least privilege needed and check the target resource and action against tenant, actor and applicable policy.
 
 Propagate a trustworthy caller context from the authenticated gateway rather than accepting an identity stated by the model. Short-lived credentials with explicit audience and scope reduce blast radius. Never insert bearer tokens into model context. Backend services independently enforce authorization; an upstream policy decision alone is insufficient for sensitive mutations.
 
@@ -30,6 +30,40 @@ Propagate a trustworthy caller context from the authenticated gateway rather tha
 Maintain a registry of agent versions, owners, approved models, tool capabilities, data classes, environment and risk level. Require policy review for new tools or widened scopes. Track which version is deployed and provide a kill switch or rollback path. Apply policy at admission, discovery, invocation and final side effects.
 
 Audit records should answer who requested what, what policy was evaluated, which tool was invoked, on which resource, what approval was used and what outcome occurred. Preserve correlation and retention while minimizing private content. Detect attempted access outside scope rather than logging raw credentials or every prompt indiscriminately.
+
+## Passing authority down the chain
+
+When an agent calls a service for a user, the service needs to know both who the user is and which agent is acting. OAuth 2.0 **token exchange** (RFC 8693) supports this “on behalf of” pattern. The agent swaps the user's token for a new, narrower one:
+
+```http title="HTTP — illustrative token exchange (values shortened)"
+POST /token HTTP/1.1
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=urn:ietf:params:oauth:grant-type:token-exchange
+&subject_token=<user token>
+&subject_token_type=urn:ietf:params:oauth:token-type:access_token
+&actor_token=<agent workload token>
+&actor_token_type=urn:ietf:params:oauth:token-type:jwt
+&audience=ticket-service
+&scope=ticket:read
+```
+
+The line breaks are for reading only. The new token can keep the user as `sub` and name the agent in `act`:
+
+```json title="JSON — illustrative claims in the new token"
+{"sub": "user-42", "act": {"sub": "agent-support-v3"}, "aud": "ticket-service", "scope": "ticket:read"}
+```
+
+The ticket service can now apply the user's permissions, limit what this agent may do, and record both names. If the agent used its own powerful token instead, any user could reach data through it that they cannot reach directly. That is the **confused deputy** problem from Lesson 19.
+
+## Lifetime and revocation
+
+A self-contained token that is checked only by its signature stays valid until it expires, even after the user is removed. Plan for that gap:
+
+- Keep access tokens short-lived. Minutes rather than hours is a common design choice, not a fixed standard.
+- For high-risk actions, check current permission at the time of the action.
+- Give long runs a way to renew access, and stop the run if renewal is refused. A run that waits two days for approval must not rely on access granted at the start.
+- Make the kill switch block new tokens, new runs and queued work, then test it.
 
 ## How the pieces fit together
 
@@ -44,9 +78,11 @@ flowchart TD
  F --> G
 ```
 
+*User identity and agent identity both feed the policy decision, and the resource is checked again at the service.*
+
 ## Engineering example
 
-The sample authorization rule intersects the actor tenant, workload capabilities and delegated user scope. It assumes identities were verified outside the function.
+The sample rule grants access only when the tenant, user scope, workload scope and data class all allow it. It assumes identities were verified outside the function.
 
 ## Build exercise
 
@@ -54,23 +90,27 @@ The sample authorization rule intersects the actor tenant, workload capabilities
 The Python example is runnable with Python 3 and the standard library. It uses fictional records and deterministic inputs, not measured model output. It makes no network calls and incurs no API charges.
 :::
 
-Run `python3 examples/lessons/lesson_27.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_27.py)). Read the code before running it. The assertions encode the expected behavior.
+Run `python3 examples/lessons/lesson_27.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_27.py)). Read the code before running it. The assertions encode the expected behavior, so if you change an input, update the matching assertion too.
 
-```python title="lesson_27.py"
-def permitted(actor, workload_scopes, action, resource_tenant):
-    return (actor["tenant"] == resource_tenant
+```python title="Python — combine access policies (lesson_27.py)"
+def permitted(actor, workload, action, resource):
+    return (actor["tenant"] == resource["tenant"]
             and action in actor["scopes"]
-            and action in workload_scopes)
+            and action in workload["scopes"]
+            and resource["data_class"] in workload["data_classes"])
 
 actor = {"tenant": "A", "scopes": {"ticket:read", "ticket:write"}}
-workload = {"ticket:read"}
-assert permitted(actor, workload, "ticket:read", "A")
-assert not permitted(actor, workload, "ticket:write", "A")
-assert not permitted(actor, workload, "ticket:read", "B")
-print("Effective scope is the intersection")
+workload = {"scopes": {"ticket:read"}, "data_classes": {"internal"}}
+ticket = {"tenant": "A", "data_class": "internal"}
+
+assert permitted(actor, workload, "ticket:read", ticket)
+assert not permitted(actor, workload, "ticket:write", ticket)
+assert not permitted(actor, workload, "ticket:read", dict(ticket, tenant="B"))
+assert not permitted(actor, workload, "ticket:read", dict(ticket, data_class="restricted"))
+print("Access needs actor, workload, tenant and data policy to agree")
 ```
 
-1. Add write to workload scope and remove it from the user scope; predict denial.
+1. Add `ticket:write` to the workload scopes and remove it from the user scopes; predict the denial.
 2. Design how an approval authority differs from a requester identity.
 3. Write an audit event schema without tokens, raw prompts or private ticket text.
 
@@ -88,8 +128,8 @@ print("Effective scope is the intersection")
 
 ## Further reading
 
-- [OWASP GenAI Security Project](https://genai.owasp.org/) — Review prompt injection, excessive agency and other application risks.
-- [Kubernetes multi-tenancy](https://kubernetes.io/docs/concepts/security/multi-tenancy/) — Understand isolation limits and tenant controls.
-- [OAuth 2.0 security best current practice](https://www.rfc-editor.org/rfc/rfc9700.html) — Study credential and authorization security considerations.
+- [RFC 8693: OAuth 2.0 Token Exchange](https://www.rfc-editor.org/rfc/rfc8693.html) — Delegation and the act claim.
+- [SPIFFE overview](https://spiffe.io/docs/latest/spiffe-about/overview/) — A standard for workload identity.
+- [OAuth 2.0 security best current practice](https://www.rfc-editor.org/rfc/rfc9700.html) — Token protection and replay risks.
 
 **Next:** [Lesson 28: Development lifecycle and evaluation gates](../platform/28-evaluation-gates.mdx).

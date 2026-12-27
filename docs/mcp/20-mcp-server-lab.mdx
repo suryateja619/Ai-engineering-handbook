@@ -7,7 +7,7 @@ import Quiz from '@site/src/components/Quiz';
 
 # 20. Build and inspect a minimal MCP server
 
-**Applied · approximately 30 minutes**
+**Applied · approximately 10 minutes, plus exercises**
 
 **Prerequisites:** [Lesson 19: Transports, authorization and security](../mcp/19-transport-security.mdx). **Outcome:** Implement a small read-only capability and expose it through the MCP SDK.
 
@@ -21,7 +21,7 @@ import Quiz from '@site/src/components/Quiz';
 
 ## From handler to protocol
 
-We will implement a fictional ticket-status lookup with one narrow tool. Start with a pure handler that rejects unknown identifiers; test it without a network. Then wrap the handler with the official Python MCP SDK. The SDK handles protocol serialization, discovery and supported transport details. Tool input schema is derived from type annotations. Keep application policy separate from the MCP wrapper.
+We will implement a fictional ticket-status lookup with one narrow tool. Start with a pure handler that rejects unknown identifiers; test it without a network. Then wrap the handler with the official Python [MCP](../glossary.md#mcp) SDK. The SDK handles protocol serialization, discovery and supported transport details. Tool input schema is derived from type annotations. Keep application policy separate from the MCP wrapper.
 
 The example has only one fictional public ticket. A real server must authenticate requesters, check tenant-level record access, return stable error codes, and propagate cancellation and deadlines. Never expose private data or credentials through this local demonstration.
 
@@ -46,9 +46,11 @@ sequenceDiagram
  S-->>C: Tool result
 ```
 
+*The SDK server handles the protocol and passes the call to an ordinary Python function.*
+
 ## Engineering example
 
-First, run this offline handler test. The optional integration below uses the official SDK to expose the same function. A live client session is distinct from the local assertion tests.
+Run the offline handler test first, then expose the same function through the official SDK. Both parts are needed to meet this lesson’s outcome.
 
 ## Build exercise
 
@@ -56,9 +58,9 @@ First, run this offline handler test. The optional integration below uses the of
 The Python example is runnable with Python 3 and the standard library. It uses fictional records and deterministic inputs, not measured model output. It makes no network calls and incurs no API charges.
 :::
 
-Run `python3 examples/lessons/lesson_20.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_20.py)). Read the code before running it. The assertions encode the expected behavior.
+Run `python3 examples/lessons/lesson_20.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_20.py)). Read the code before running it. The assertions encode the expected behavior, so if you change an input, update the matching assertion too.
 
-```python title="lesson_20.py"
+```python title="Python — ticket handler (lesson_20.py)"
 def get_ticket(ticket_id: str) -> str:
     """Read status of the fictional public test ticket."""
     if ticket_id != "T1":
@@ -78,9 +80,9 @@ if __name__ == "__main__":
 
 1. Run the handler and predict both outcomes.
 2. Add a fictional T2 case, then add tests before changing the MCP wrapper.
-3. Attempt the optional live MCP integration and capture the discovered tool schema and the two call outcomes.
+3. Run the real MCP server below. Compare the discovered tool schema and both call results with the output shown.
 
-### Optional: run a real MCP server
+### Run a real MCP server
 
 Create a virtual environment (Python 3.11+), then install the official MCP Python SDK version 1.29.0 used for the local integration check. This example targets the SDK 1.x FastMCP interface; SDK 2.x renames that interface, so this code does not run on it unchanged. SDK 1.29.0 uses protocol edition `2025-11-25`, including the `initialize` handshake described in Lesson 17. See the [SDK 1.x documentation](https://py.sdk.modelcontextprotocol.io/v1/) and the [migration guide](https://py.sdk.modelcontextprotocol.io/migration/). No model key is required.
 
@@ -92,9 +94,9 @@ python -m pip install "mcp[cli]==1.29.0"
 python examples/lessons/mcp_ticket_server.py
 ```
 
-The stdio process waits for protocol messages; stop it with Ctrl+C. In an MCP-capable host or Inspector, choose stdio, set the command to the virtual-environment Python executable, and pass the absolute path to `examples/lessons/mcp_ticket_server.py` as the argument. The client launches its own server process. List tools and invoke `get_ticket` with argument `ticket_id: T1`; expect `T1: open`. Try T2 and inspect the error. The optional SDK integration is not part of the offline test suite. You can also run `python examples/lessons/inspect_mcp.py` with the same SDK installed to automatically discover and call the actual stdio server. This local integration was verified with SDK 1.29.0; it does not validate remote HTTP transport or authorization.
+The stdio process waits for protocol messages; stop it with Ctrl+C. In an MCP-capable host or Inspector, choose stdio, set the command to the virtual-environment Python executable, and pass the absolute path to `examples/lessons/mcp_ticket_server.py` as the argument. The client launches its own server process. List tools and invoke `get_ticket` with argument `ticket_id: T1`; expect `T1: open`. Try T2 and inspect the error. The SDK integration is not part of the offline test suite. You can also run `python examples/lessons/inspect_mcp.py` with the same SDK installed to automatically discover and call the actual stdio server. This local integration was verified with SDK 1.29.0; it does not validate remote HTTP transport or authorization.
 
-```python title="mcp_ticket_server.py"
+```python title="Python — MCP server (mcp_ticket_server.py)"
 from mcp.server.fastmcp import FastMCP
 from lesson_20 import get_ticket
 
@@ -105,7 +107,24 @@ if __name__ == "__main__":
     mcp.run(transport="stdio")
 ```
 
-[Optional server source](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/mcp_ticket_server.py). Do not use this intentionally public fixture as a template for remote production authorization.
+The discovery step should print this descriptor (captured with SDK 1.29.0, shortened to the input schema):
+
+```json title="JSON — discovered tool"
+{
+  "name": "get_ticket",
+  "description": "Read status of the fictional public test ticket.",
+  "inputSchema": {
+    "type": "object",
+    "title": "get_ticketArguments",
+    "properties": {"ticket_id": {"title": "Ticket Id", "type": "string"}},
+    "required": ["ticket_id"]
+  }
+}
+```
+
+Calling with `T1` returns the text `T1: open`. Calling with `T2` returns `isError: true` and the text `Error executing tool get_ticket: unknown ticket`. The type hint became the schema and the docstring became the description, so both are part of your public contract.
+
+[Server source](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/mcp_ticket_server.py). Do not use this intentionally public fixture as a template for remote production authorization.
 
 ## Check your understanding
 

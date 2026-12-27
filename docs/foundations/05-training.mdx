@@ -7,7 +7,7 @@ import Quiz from '@site/src/components/Quiz';
 
 # 5. Training, fine-tuning, inference and hallucinations
 
-**Beginner · approximately 30 minutes**
+**Beginner · approximately 10 minutes, plus exercises**
 
 **Prerequisites:** [Lesson 4: Embeddings and representations](../foundations/04-embeddings.mdx). **Outcome:** Choose between prompt context, retrieval and weight updates.
 
@@ -47,6 +47,8 @@ flowchart TD
  F --> G[Answer and evidence check]
 ```
 
+*Training produces fixed weights. At inference, the prompt and retrieved facts are combined with those weights.*
+
 ## Engineering example
 
 The fictional company return window changes from 30 to 14 days. Retrieve the new dated policy rather than fine-tuning every time a rule changes. The lab demonstrates a minimal exact-match check, not a general truth detector.
@@ -57,9 +59,9 @@ The fictional company return window changes from 30 to 14 days. Retrieve the new
 The Python example is runnable with Python 3 and the standard library. It uses fictional records and deterministic inputs, not measured model output. It makes no network calls and incurs no API charges.
 :::
 
-Run `python3 examples/lessons/lesson_05.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_05.py)). Read the code before running it. The assertions encode the expected behavior.
+Run `python3 examples/lessons/lesson_05.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_05.py)). Read the code before running it. The assertions encode the expected behavior, so if you change an input, update the matching assertion too.
 
-```python title="lesson_05.py"
+```python title="Python — check a claim against policy (lesson_05.py)"
 policy = {"returns_days": 14, "id": "policy-v2"}
 def check(answer):
     return (answer.get("days") == policy["returns_days"]
@@ -90,7 +92,8 @@ print("Supported:", check(good), "Stale claim:", check(bad))
 
 ## Further reading
 
-- [Google ML Crash Course](https://developers.google.com/machine-learning/crash-course) — Formal foundations and additional exercises.
-- [Hugging Face LLM Course](https://huggingface.co/learn/llm-course/chapter1/1) — A deeper introduction to transformer-based language models.
+- [LoRA paper](https://arxiv.org/abs/2106.09685) — Fine-tune by training small added matrices instead of all weights.
+- [Hugging Face PEFT](https://huggingface.co/docs/peft/index) — Practical guides to LoRA and related methods.
+- [TruthfulQA](https://arxiv.org/abs/2109.07958) — A benchmark for whether models repeat common falsehoods.
 
 **Next:** [Lesson 6: Messages, prompts and instruction hierarchy](../applications/06-messages.mdx).
