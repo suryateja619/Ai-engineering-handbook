@@ -1,0 +1,96 @@
+---
+title: "24. Multi-agent orchestration and agent-to-agent communication"
+sidebar_label: "24. Multi-agent orchestration and agent-to-agent communication"
+description: "Compare a single agent, supervisor-worker and peer collaboration."
+---
+import Quiz from '@site/src/components/Quiz';
+
+# 24. Multi-agent orchestration and agent-to-agent communication
+
+**Intermediate · approximately 30 minutes**
+
+**Prerequisites:** [Lesson 23: Agent state, memory and durable execution](../agents/23-durable-state.mdx). **Outcome:** Compare a single agent, supervisor-worker and peer collaboration.
+
+<small>Last updated: December 27, 2026 · [Report feedback or an issue](https://github.com/suryateja619/Ai-engineering-handbook/issues)</small>
+
+## Learning objectives
+
+- Compare a single agent, supervisor-worker and peer collaboration.
+- Define a bounded handoff contract and result provenance.
+- Distinguish MCP tool access from agent-to-agent protocols.
+
+## Only add agents when they earn their cost
+
+A single controller with several tools is often easier to operate than multiple agents. Multi-agent systems can delegate specialized work, parallelize independent evidence gathering or separate review from drafting. They also add latency, duplicated context, coordination failure, unclear responsibility and extra permissions. Compare against a single-agent baseline on representative tasks.
+
+In a supervisor-worker pattern the supervisor delegates scoped tasks and combines results. In a routing pattern a dispatcher chooses a specialist. Peer-to-peer agents can exchange messages but need clear ownership and termination. A worker must not gain more permissions than the delegated task allows.
+
+## Handoff is a contract
+
+Send a task ID, goal, allowed scope, input references, expected output schema, deadline and budget. Return results with provenance, status and uncertainty. Do not forward the entire parent's context or secrets by default. The coordinator validates worker outputs and tracks completion, conflicts and failed delegates.
+
+MCP provides interoperability for tools and context; agent-to-agent protocols such as A2A focus on task and message exchange among independently operated agents. A2A can advertise agent capabilities with an Agent Card and exchange messages, tasks or artifacts. Neither protocol gives another agent automatic trust. Use version-compatible SDKs and enforce identity, scope and cancellation.
+
+## How the pieces fit together
+
+```mermaid
+flowchart TD
+ A[Supervisor: ticket response] --> B[Worker: ticket facts]
+ A --> C[Worker: policy facts]
+ B --> D[Evidence and provenance]
+ C --> D
+ D --> E[Supervisor validates and drafts]
+ E --> F[Approval if needed]
+```
+
+## Engineering example
+
+Two fictional workers return scoped evidence. The supervisor accepts only output with the expected task and source. The sample is synchronous for clarity; it is not an A2A implementation.
+
+## Build exercise
+
+:::note Local, illustrative lab
+The Python example is runnable with Python 3 and the standard library. It uses fictional records and deterministic inputs, not measured model output. It makes no network calls and incurs no API charges.
+:::
+
+Run `python3 examples/lessons/lesson_24.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_24.py)). Read the code before running it. The assertions encode the expected behavior.
+
+```python title="lesson_24.py"
+assigned = {"ticket": "T1", "policy": "P2"}
+results = [
+    {"task": "ticket", "source": "T1", "fact": "open"},
+    {"task": "policy", "source": "P2", "fact": "reply within 24h"},
+]
+validated = {}
+for result in results:
+    task = result["task"]
+    if assigned.get(task) != result["source"] or task in validated:
+        raise ValueError("unexpected or duplicate result")
+    validated[task] = result["fact"]
+assert validated.keys() == assigned.keys()
+print(validated)
+```
+
+1. Change a source to an unassigned ID and verify rejection.
+2. Remove one worker output and choose a timeout/fallback policy instead of pretending success.
+3. Estimate whether parallel retrieval with one controller would be simpler.
+
+
+
+## Check your understanding
+
+<Quiz questions={[{"question": "When should you add a specialist agent?", "options": ["Whenever a tool is available.", "When measured benefits justify extra coordination and cost."], "correct": 1, "explanation": "Multi-agent complexity needs evidence."}, {"question": "A worker asks for a parent’s broad credentials.", "options": ["Delegate only task-scoped authorization.", "Forward all parent secrets."], "correct": 0, "explanation": "Least privilege applies across handoffs."}, {"question": "MCP versus A2A?", "options": ["They are interchangeable model architectures.", "MCP connects capabilities/context; A2A coordinates agent task/message exchange."], "correct": 1, "explanation": "The integration boundaries differ."}, {"question": "A worker times out.", "options": ["Report incomplete evidence or use a defined fallback.", "Invent its result."], "correct": 0, "explanation": "The supervisor owns completion integrity."}]}/>
+
+## Key takeaways
+
+- Use multi-agent architecture only when justified.
+- Bound task contracts and verify results.
+- Capability protocols do not create trust.
+
+## Further reading
+
+- [Building effective agents](https://www.anthropic.com/research/building-effective-agents) — Compare deterministic workflow patterns with dynamic agents.
+- [A2A core concepts](https://a2a-protocol.org/latest/topics/key-concepts/) — Read agent cards, tasks, messages and artifacts.
+- [MCP architecture](https://modelcontextprotocol.io/docs/2026-07-28/learn/architecture) — Understand the current protocol layers and roles.
+
+**Next:** [Lesson 25: Human approval, failure handling and bounded autonomy](../agents/25-bounded-autonomy.mdx).

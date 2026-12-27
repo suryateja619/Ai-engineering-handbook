@@ -1,0 +1,95 @@
+---
+title: "13. Chunking, indexing and retrieval quality"
+sidebar_label: "13. Chunking, indexing and retrieval quality"
+description: "Choose chunk boundaries that retain enough local meaning."
+---
+import Quiz from '@site/src/components/Quiz';
+
+# 13. Chunking, indexing and retrieval quality
+
+**Applied · approximately 30 minutes**
+
+**Prerequisites:** [Lesson 12: Retrieval-augmented generation (RAG)](../context/12-rag.mdx). **Outcome:** Choose chunk boundaries that retain enough local meaning.
+
+<small>Last updated: December 27, 2026 · [Report feedback or an issue](https://github.com/suryateja619/Ai-engineering-handbook/issues)</small>
+
+## Learning objectives
+
+- Choose chunk boundaries that retain enough local meaning.
+- Version ingestion and evaluate changes in chunk size.
+- Explain overlap, metadata and update/delete semantics.
+
+## A document is not always the retrieval unit
+
+Chunking splits long documents into smaller searchable units. Small chunks can isolate relevant details but lose surrounding conditions; huge chunks may dilute relevance and consume context budget. Prefer semantic boundaries (section headings, paragraphs, table rows) when structure exists. Add small overlap only when boundary loss matters. Preserve document ID, chunk ID, source location, policy version and ACL in each record.
+
+A production parser must handle tables, lists, code, PDFs and malformed input. Validate extraction; search quality cannot recover meaning that the ingestion step dropped. A chunk may carry a section heading separately from the body to preserve intent.
+
+## Index reliability
+
+Treat an index as a derived projection. The authoritative record lives elsewhere. Build deterministic IDs from source/version and chunk identity. When an article is revised or deleted, update or remove its old chunks; design incremental ingestion, reconciliation and retries so stale data cannot linger forever. Embedding version changes require a migration strategy and regression evaluation.
+
+Evaluate several chunking settings on the same query set. Measure recall, grounding, token usage, latency and duplicate rate. Do not treat a single chunk-size setting as universal. A chronological handbook might chunk by headings, while a conversation benefits from turn boundaries and timestamps.
+
+## How the pieces fit together
+
+```mermaid
+flowchart TD
+ A[Versioned source] --> B[Parse and preserve structure]
+ B --> C[Chunk plus metadata]
+ C --> D[Embed]
+ D --> E[Versioned search index]
+ F[Updates and deletes] --> E
+ E --> G[Retrieval evaluation]
+```
+
+## Engineering example
+
+This word-window lab uses simple overlap to show boundary effects. Real systems use model tokens and structured parsing, not whitespace counts.
+
+## Build exercise
+
+:::note Local, illustrative lab
+The Python example is runnable with Python 3 and the standard library. It uses fictional records and deterministic inputs, not measured model output. It makes no network calls and incurs no API charges.
+:::
+
+Run `python3 examples/lessons/lesson_13.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_13.py)). Read the code before running it. The assertions encode the expected behavior.
+
+```python title="lesson_13.py"
+def chunk(words, size, overlap):
+    if not 0 <= overlap < size:
+        raise ValueError("invalid overlap")
+    for start in range(0, len(words), size-overlap):
+        yield words[start:start+size]
+        if start + size >= len(words):
+            break
+
+words = "access reset requires manager approval for privileged roles".split()
+chunks = list(chunk(words, 4, 2))
+print(chunks)
+assert any("manager" in c and "approval" in c for c in chunks)
+assert len(chunks) == 3
+```
+
+1. Run with overlap=0 and inspect which condition is split.
+2. Choose a chunk boundary that retains the phrase “manager approval for privileged roles”.
+3. Describe how to delete all chunks for a revoked document version.
+
+
+
+## Check your understanding
+
+<Quiz questions={[{"question": "A chunk contains “approval required” but omits “for privileged roles”.", "options": ["Raise temperature.", "Improve boundary/context preservation."], "correct": 1, "explanation": "The missing qualifier is an ingestion problem."}, {"question": "The source is deleted. What must happen?", "options": ["Remove or mark its index entries inaccessible.", "Keep them forever for recall."], "correct": 0, "explanation": "Derived search state must follow source access and deletion."}, {"question": "Why version the embedding model?", "options": ["To make vector counts into token counts.", "To avoid mixing incompatible representations during migration."], "correct": 1, "explanation": "Versioned vectors support controlled rebuilds."}, {"question": "What is the tradeoff with overlap?", "options": ["Fewer boundary losses but more redundant tokens and chunks.", "Guaranteed higher accuracy with no cost."], "correct": 0, "explanation": "Measure the effect empirically."}]}/>
+
+## Key takeaways
+
+- Structure-aware chunking preserves meaning.
+- The index is derived, versioned and subject to deletions.
+- Measure changes against the same labeled cases.
+
+## Further reading
+
+- [Sentence Transformers documentation](https://www.sbert.net/) — Learn embedding and reranking options.
+- [OWASP GenAI Security Project](https://genai.owasp.org/) — Review prompt injection, excessive agency and other application risks.
+
+**Next:** [Lesson 14: Context engineering and memory](../context/14-context-memory.mdx).

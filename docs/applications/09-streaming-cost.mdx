@@ -1,0 +1,91 @@
+---
+title: "9. Streaming, caching, latency and cost"
+sidebar_label: "9. Streaming, caching, latency and cost"
+description: "Distinguish perceived latency from total completion time."
+---
+import Quiz from '@site/src/components/Quiz';
+
+# 9. Streaming, caching, latency and cost
+
+**Applied · approximately 30 minutes**
+
+**Prerequisites:** [Lesson 8: Function calling and tool execution](../applications/08-function-calling.mdx). **Outcome:** Distinguish perceived latency from total completion time.
+
+<small>Last updated: December 27, 2026 · [Report feedback or an issue](https://github.com/suryateja619/Ai-engineering-handbook/issues)</small>
+
+## Learning objectives
+
+- Distinguish perceived latency from total completion time.
+- Calculate an illustrative usage-based cost.
+- Design safe caching and streaming boundaries.
+
+## Streaming is incremental delivery
+
+A non-streaming request returns a complete response; streaming sends chunks as generation progresses. Measure time to first token (TTFT), inter-token latency and end-to-end latency separately. The first event may carry metadata, not text, and streaming tool arguments can arrive fragmented. Accumulate until a complete validated call exists; never execute partial arguments.
+
+Support cancellation, timeouts and client disconnects. Partial text should be labeled incomplete on failure. Sensitive or high-stakes outputs may require buffering until validation before display. The server can continue generating after a client disconnect unless cancellation is propagated.
+
+## Caching layers
+
+An exact application response cache can avoid repeat calls for identical inputs. Include model version, prompt version, authorized tenant, evidence version and output settings in the cache key. Avoid sharing a private answer across tenants. Provider prompt caching is different: compatible prompt prefixes may receive cheaper or faster processing, but the model still generates a response. A KV cache is a model-runtime optimization. Verify provider semantics and pricing.
+
+Cost depends on reported input, cached input, output and other billable categories. Track tool charges, retries and retrieval separately. Use a request budget and terminate a multi-step run gracefully when exhausted.
+
+## How the pieces fit together
+
+```mermaid
+flowchart TD
+ A[Authorized request] --> B{Scoped response cache}
+ B -->|Hit| C[Return cached result]
+ B -->|Miss| D[Provider request]
+ D --> E[Stream chunks]
+ E --> F[Assemble and validate]
+ F --> G[Record usage and latency]
+```
+
+## Engineering example
+
+For a fictional provider, input costs $2 per million tokens and output $8 per million. The lab calculates one call and a retry using decimal arithmetic. These prices are illustrative, not real quotes.
+
+## Build exercise
+
+:::note Local, illustrative lab
+The Python example is runnable with Python 3 and the standard library. It uses fictional records and deterministic inputs, not measured model output. It makes no network calls and incurs no API charges.
+:::
+
+Run `python3 examples/lessons/lesson_09.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_09.py)). Read the code before running it. The assertions encode the expected behavior.
+
+```python title="lesson_09.py"
+from decimal import Decimal
+input_tokens, output_tokens = 1200, 300
+input_rate, output_rate = Decimal("2"), Decimal("8")
+cost = (input_tokens * input_rate + output_tokens * output_rate) / 1_000_000
+print("One call:", cost)
+print("Two calls:", cost * 2)
+assert cost == Decimal("0.0048")
+assert cost * 2 == Decimal("0.0096")
+```
+
+1. Predict the cost of the single call and retry.
+2. Change output tokens to 900. What costs more and why?
+3. Design a cache key and explain why changing tenant or policy version should invalidate it.
+
+
+
+## Check your understanding
+
+<Quiz questions={[{"question": "Does a fast first token imply a fast full response?", "options": ["Yes, they are identical metrics.", "No; total generation may still be slow."], "correct": 1, "explanation": "TTFT measures only initial responsiveness."}, {"question": "Can partial streamed arguments be executed immediately?", "options": ["No, wait for a complete validated request.", "Yes, any first fragment is enough."], "correct": 0, "explanation": "Fragments may not be valid or complete."}, {"question": "A cache hit serves tenant B a private tenant A result. What failed?", "options": ["Temperature selection.", "Cache isolation and key design."], "correct": 1, "explanation": "Authorization context matters for cache reuse."}, {"question": "How are retries handled in cost attribution?", "options": ["Count actual usage across all attempts.", "Only charge the successful output in local metrics."], "correct": 0, "explanation": "Failed attempts may incur charges."}]}/>
+
+## Key takeaways
+
+- Measure first-token and full-run latency separately.
+- Different caching layers solve different problems.
+- Track actual usage and prevent cross-tenant leakage.
+
+## Further reading
+
+- [OpenAI chat completions reference](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create/) — One concrete provider contract; compare field names with your chosen API.
+- [Prompt caching guide](https://developers.openai.com/api/docs/guides/prompt-caching/) — Learn one provider’s prefix cache behavior and limitations.
+- [OpenTelemetry documentation](https://opentelemetry.io/docs/) — Study tracing, metrics, context propagation and instrumentation.
+
+**Next:** [Lesson 10: Build and evaluate a small LLM application](../applications/10-application-lab.mdx).

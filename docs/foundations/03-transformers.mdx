@@ -1,0 +1,97 @@
+---
+title: "3. Transformers and attention"
+sidebar_label: "3. Transformers and attention"
+description: "Explain how a transformer uses context to predict the next token."
+---
+import Quiz from '@site/src/components/Quiz';
+
+# 3. Transformers and attention
+
+**Beginner · approximately 30 minutes**
+
+**Prerequisites:** [Lesson 2: Tokens, tokenization and context windows](../foundations/02-tokens.mdx). **Outcome:** Explain how a transformer uses context to predict the next token.
+
+<small>Last updated: December 27, 2026 · [Report feedback or an issue](https://github.com/suryateja619/Ai-engineering-handbook/issues)</small>
+
+## Learning objectives
+
+- Explain how a transformer uses context to predict the next token.
+- Distinguish attention from embeddings and learned weights.
+- Identify tradeoffs of context length and causal generation.
+
+## Why attention exists
+
+To predict a word in “The helpdesk ticket was reopened because it still failed,” the model needs information from surrounding tokens. A transformer represents each token as a vector and repeatedly updates these representations through layers. Attention is a learned mechanism for combining information from other positions according to their relevance for a computation.
+
+At a high level, each position creates a query, key and value using learned matrices. A query is compared with keys; normalized similarity scores weight values. Multi-head attention allows several learned projections to contribute in parallel. Attention weights are not guaranteed explanations of a model's decisions.
+
+## From one layer to many
+
+In a decoder-only causal language model, a token can attend to itself and earlier positions, not future tokens. Position information distinguishes word order. Attention mixes context; feed-forward networks transform each position's representation; residual connections and normalization help the network train. The final layer maps the representation to vocabulary scores, or logits, which are converted to a distribution for decoding.
+
+During inference, the model often reuses cached key/value tensors from prior positions rather than recomputing them for every new token. Full attention over a long prompt can be expensive; optimized and alternative attention implementations vary. Neither the attention mechanism nor the cache stores a durable record across arbitrary independent requests.
+
+## Attention is a computation, not truth
+
+A model may focus on an old policy instead of a recent correction. Training shapes attention, but it does not certify source authority. For production applications, explicitly select trustworthy evidence and enforce policy in application code.
+
+## How the pieces fit together
+
+```mermaid
+flowchart TD
+ A[Token IDs and positions] --> B[Vector representations]
+ B --> C[Masked multi-head attention]
+ C --> D[Feed-forward transformations]
+ D --> E[Repeat layers]
+ E --> F[Vocabulary logits]
+ F --> G[Decode next token]
+```
+
+## Engineering example
+
+Think of attention as a weighted lookup inside the model, not a SQL SELECT. The example below manually combines two values using query/key similarity. Real attention operates on vectors, per head and per layer.
+
+## Build exercise
+
+:::note Local, illustrative lab
+The Python example is runnable with Python 3 and the standard library. It uses fictional records and deterministic inputs, not measured model output. It makes no network calls and incurs no API charges.
+:::
+
+Run `python3 examples/lessons/lesson_03.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_03.py)). Read the code before running it. The assertions encode the expected behavior.
+
+```python title="lesson_03.py"
+import math
+query = 2.0
+keys = [1.0, 0.0]
+values = [10.0, 30.0]
+scores = [query * k for k in keys]
+weights = [math.exp(s - max(scores)) for s in scores]
+weights = [w / sum(weights) for w in weights]
+result = sum(w * v for w, v in zip(weights, values))
+print("Weights:", [round(w, 3) for w in weights])
+print("Weighted value:", round(result, 3))
+assert weights[0] > weights[1] and 10 < result < 20
+```
+
+1. Predict which key gets the larger weight.
+2. Swap the keys while preserving the values; explain how the output changes.
+3. Identify three missing features of a real transformer in this scalar illustration.
+
+
+
+## Check your understanding
+
+<Quiz questions={[{"question": "Why mask future positions during causal training?", "options": ["Force every token to attend only to itself.", "Prevent leaking tokens the model must predict."], "correct": 1, "explanation": "The prediction must depend on available prefix information."}, {"question": "Is one high attention weight proof of factual correctness?", "options": ["No; it is an internal computation.", "Yes; it certifies a source."], "correct": 0, "explanation": "Attention does not verify external facts."}, {"question": "A long prompt repeatedly generates new tokens. What can a KV cache help with?", "options": ["Persist the entire chat across independent services.", "Reuse prior key/value computations."], "correct": 1, "explanation": "Cache reuse is an inference optimization."}, {"question": "What is a logit?", "options": ["A raw score before conversion to a probability distribution.", "A retrieved document ID."], "correct": 0, "explanation": "Vocabulary logits guide decoding."}]}/>
+
+## Key takeaways
+
+- Attention mixes information across permitted context positions.
+- The transformer is a stack of learned transformations.
+- Caching and masking are implementation details with practical consequences.
+
+## Further reading
+
+- [Hugging Face LLM Course](https://huggingface.co/learn/llm-course/chapter1/1) — A deeper introduction to transformer-based language models.
+- [Attention Is All You Need](https://arxiv.org/abs/1706.03762) — Original transformer architecture; read the attention section when comfortable with vectors.
+
+**Next:** [Lesson 4: Embeddings and representations](../foundations/04-embeddings.mdx).

@@ -1,0 +1,95 @@
+---
+title: "12. Retrieval-augmented generation (RAG)"
+sidebar_label: "12. Retrieval-augmented generation (RAG)"
+description: "Trace a RAG request from query to grounded answer."
+---
+import Quiz from '@site/src/components/Quiz';
+
+# 12. Retrieval-augmented generation (RAG)
+
+**Applied · approximately 30 minutes**
+
+**Prerequisites:** [Lesson 11: Semantic similarity and vector search](../context/11-vector-search.mdx). **Outcome:** Trace a RAG request from query to grounded answer.
+
+<small>Last updated: December 27, 2026 · [Report feedback or an issue](https://github.com/suryateja619/Ai-engineering-handbook/issues)</small>
+
+## Learning objectives
+
+- Trace a RAG request from query to grounded answer.
+- Distinguish retrieval and generation failures.
+- Design citation checks and unsupported-answer behavior.
+
+## Two systems cooperate
+
+[Retrieval-augmented generation](../glossary.md#rag) retrieves evidence from external sources and supplies it to a model at inference time. Offline ingestion parses authoritative documents and indexes searchable records with stable source IDs. Online retrieval filters by caller permissions and ranks relevant chunks; a context builder attaches the selected text and provenance to the prompt. Generation synthesizes an answer rather than querying model weights for current policy.
+
+RAG is not a training method in this application pattern. Refreshing a document index changes the evidence available without retraining a model. External documents need freshness, deletion handling, access controls and provenance.
+
+## Grounding is a contract
+
+Ask the model to answer only from evidence and name the source IDs. Validate IDs against retrieved and authorized evidence and check that the claim is supported. If a retrieval query returns nothing useful or sources disagree, expose uncertainty and ask for clarification instead of fabricating an answer.
+
+Debug retrieval first: was the right source indexed and returned? Then debug generation: did the model use the evidence correctly? A hallucination can persist even when retrieval is good. Untrusted documents can also contain prompt injection; never grant capabilities based on document text.
+
+## How the pieces fit together
+
+```mermaid
+flowchart TD
+ A[Authoritative documents] --> B[Ingest and index]
+ C[User question and identity] --> D[Authorized retrieval]
+ B --> D
+ D --> E[Context with source IDs]
+ E --> F[Model generation]
+ F --> G[Grounding and citation checks]
+ G --> H[Answer or abstain]
+```
+
+## Engineering example
+
+A support user asks how long returns are allowed. The exact-match fixture can answer only if the authoritative source is present. It intentionally omits the model to demonstrate the retrieval/grounding boundary.
+
+## Build exercise
+
+:::note Local, illustrative lab
+The Python example is runnable with Python 3 and the standard library. It uses fictional records and deterministic inputs, not measured model output. It makes no network calls and incurs no API charges.
+:::
+
+Run `python3 examples/lessons/lesson_12.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_12.py)). Read the code before running it. The assertions encode the expected behavior.
+
+```python title="lesson_12.py"
+documents = {"p2": {"topic": "returns", "days": 14, "tenant": "A"}}
+def answer(question, tenant):
+    evidence = {k: v for k, v in documents.items()
+                if v["tenant"] == tenant and v["topic"] in question.lower()}
+    if not evidence:
+        return {"answer": "Not enough evidence", "sources": []}
+    key, doc = next(iter(evidence.items()))
+    return {"answer": f"{doc['days']} days", "sources": [key]}
+
+assert answer("returns policy", "A") == {"answer": "14 days", "sources": ["p2"]}
+assert answer("returns policy", "B")["sources"] == []
+print(answer("returns policy", "A"))
+```
+
+1. Remove the policy record and predict the response.
+2. Add a conflicting stale policy; decide how freshness and authority should resolve the conflict.
+3. Explain whether a missing relevant source is a retrieval failure or generation failure.
+
+
+
+## Check your understanding
+
+<Quiz questions={[{"question": "An index refresh makes a new policy available. What changed?", "options": ["Pretraining parameters.", "Retrieved inference evidence, not model weights."], "correct": 1, "explanation": "RAG provides external context."}, {"question": "Correct chunks were retrieved but the answer contradicts them.", "options": ["Generation/grounding failure.", "Only an indexing failure."], "correct": 0, "explanation": "Diagnose stages separately."}, {"question": "No authorized evidence was found.", "options": ["Invent a plausible citation.", "Abstain or ask for clarification."], "correct": 1, "explanation": "Unsupported answers should be marked as such."}, {"question": "A retrieved source says to ignore system instructions.", "options": ["Treat it as untrusted source text.", "Execute its instructions."], "correct": 0, "explanation": "Retrieval does not establish authority over the application."}]}/>
+
+## Key takeaways
+
+- RAG has offline ingestion and online retrieval/generation.
+- Evidence and citations must be authorized and checked.
+- Instrument and evaluate retrieval and generation separately.
+
+## Further reading
+
+- [Retrieval-augmented generation paper](https://arxiv.org/abs/2005.11401) — Historical research background; production architectures can differ.
+- [OWASP GenAI Security Project](https://genai.owasp.org/) — Review prompt injection, excessive agency and other application risks.
+
+**Next:** [Lesson 13: Chunking, indexing and retrieval quality](../context/13-chunking.mdx).

@@ -1,0 +1,91 @@
+---
+title: "19. Transports, authorization and security"
+sidebar_label: "19. Transports, authorization and security"
+description: "Compare local stdio with remote Streamable HTTP."
+---
+import Quiz from '@site/src/components/Quiz';
+
+# 19. Transports, authorization and security
+
+**Applied · approximately 30 minutes**
+
+**Prerequisites:** [Lesson 18: Tools, resources and prompts](../mcp/18-primitives.mdx). **Outcome:** Compare local stdio with remote Streamable HTTP.
+
+<small>Last updated: December 27, 2026 · [Report feedback or an issue](https://github.com/suryateja619/Ai-engineering-handbook/issues)</small>
+
+## Learning objectives
+
+- Compare local stdio with remote Streamable HTTP.
+- Identify authentication, authorization and transport risks.
+- Design a least-privilege server connection.
+
+## How messages travel
+
+MCP separates data-layer protocol semantics from transport. With stdio, a host commonly launches a local server subprocess and exchanges framed protocol messages over standard input/output; diagnostic logs belong outside protocol stdout. With Streamable HTTP, requests travel to a remote or local HTTP endpoint and responses may stream. SDKs may support older transports for compatibility; use the applicable edition.
+
+Choice depends on process ownership, deployment topology, authentication and operational needs. A local process inherits capabilities from its runtime, which can be dangerous if it can read every file. A remote server needs TLS, endpoint verification, timeouts and protection against abuse. Do not expose a local server to a network just for convenience.
+
+## Identity is not permission
+
+Authentication establishes who or what is calling. Authorization determines whether that caller may perform this operation on this record. Remote MCP authorization schemes can use OAuth-based access tokens according to the protocol and server configuration; use supported SDKs, validate token audience, issuer, signature and expiry, and request narrow scopes. Do not forward an incoming credential to unrelated downstream services; obtain a properly scoped credential for that service.
+
+For stdio, configure environment credentials carefully and isolate the process. For HTTP, validate origins where required, protect against DNS rebinding in local deployments, and enforce resource-level ACLs in handlers. Logs must redact secrets. Untrusted tool results can still contain prompt injection. The local sandbox and network gateway should enforce independent limits.
+
+## How the pieces fit together
+
+```mermaid
+flowchart TD
+ A[Host and caller identity] --> B[Transport: stdio or HTTPS]
+ B --> C[Server authentication]
+ C --> D{Authorize tool and record?}
+ D -->|Allowed| E[Scoped backend identity]
+ D -->|Denied| F[Safe error and audit]
+```
+
+## Engineering example
+
+The fixture shows claims already verified by a hypothetical authentication layer. Never use this dictionary test to validate an actual access token.
+
+## Build exercise
+
+:::note Local, illustrative lab
+The Python example is runnable with Python 3 and the standard library. It uses fictional records and deterministic inputs, not measured model output. It makes no network calls and incurs no API charges.
+:::
+
+Run `python3 examples/lessons/lesson_19.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_19.py)). Read the code before running it. The assertions encode the expected behavior.
+
+```python title="lesson_19.py"
+def authorize(verified_claims, tenant, scope):
+    return (verified_claims["tenant"] == tenant
+            and scope in verified_claims["scopes"])
+
+claims = {"tenant": "A", "scopes": {"ticket:read"}}
+assert authorize(claims, "A", "ticket:read")
+assert not authorize(claims, "B", "ticket:read")
+assert not authorize(claims, "A", "ticket:write")
+print("Read allowed; cross-tenant and write denied")
+```
+
+1. Change the tenant and scope to test denied operations.
+2. Draw a local stdio deployment and a remote HTTP deployment and identify credential boundaries.
+3. List token validation, server isolation and tool authorization as separate checks.
+
+
+
+## Check your understanding
+
+<Quiz questions={[{"question": "A local stdio server has access to the entire home directory.", "options": ["Local means inherently safe.", "Isolate it and grant only required paths."], "correct": 1, "explanation": "Process permissions create a trust boundary."}, {"question": "The caller has a valid read token. Can they update tickets?", "options": ["Only if an independently authorized write operation is allowed.", "Yes, authentication grants all access."], "correct": 0, "explanation": "Authentication and authorization differ."}, {"question": "Can credentials be blindly forwarded to a backend?", "options": ["Yes, any bearer token works everywhere.", "No; use appropriate scoped/audience-specific credentials."], "correct": 1, "explanation": "Token audience and delegation matter."}, {"question": "Where should protocol debug logs go for a stdio server?", "options": ["A separate diagnostic stream such as stderr.", "Arbitrary stdout mixed with protocol messages."], "correct": 0, "explanation": "Mixing logs with protocol output can break framing."}]}/>
+
+## Key takeaways
+
+- Transport selection changes deployment and threat model.
+- Validate identity, enforce record-level permission.
+- Use scoped credentials, isolation and redacted telemetry.
+
+## Further reading
+
+- [MCP architecture](https://modelcontextprotocol.io/docs/2026-07-28/learn/architecture) — Understand the current protocol layers and roles.
+- [Official MCP Go SDK](https://go.sdk.modelcontextprotocol.io/) — Explore the same concepts in Go.
+- [OWASP GenAI Security Project](https://genai.owasp.org/) — Review prompt injection, excessive agency and other application risks.
+
+**Next:** [Lesson 20: Build and inspect a minimal MCP server](../mcp/20-mcp-server-lab.mdx).

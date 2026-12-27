@@ -1,0 +1,110 @@
+---
+title: "8. Function calling and tool execution"
+sidebar_label: "8. Function calling and tool execution"
+description: "Describe the model-to-tool-call round trip."
+---
+import Quiz from '@site/src/components/Quiz';
+
+# 8. Function calling and tool execution
+
+**Applied · approximately 30 minutes**
+
+**Prerequisites:** [Lesson 7: Sampling, temperature and structured outputs](../applications/07-structured-outputs.mdx). **Outcome:** Describe the model-to-tool-call round trip.
+
+<small>Last updated: December 27, 2026 · [Report feedback or an issue](https://github.com/suryateja619/Ai-engineering-handbook/issues)</small>
+
+## Learning objectives
+
+- Describe the model-to-tool-call round trip.
+- Validate and authorize model-proposed arguments.
+- Return tool results to the model and bound further calls.
+
+## A tool call is a proposal
+
+[Tool calling](../glossary.md#tool-calling) lets an application describe callable capabilities (name, description and argument schema) to a model. The model may return a structured request instead of a final text answer. The model does not inherently execute your database query or send an email; your application maps an approved request to trusted code.
+
+The application parses arguments, resolves caller identity, authorizes the operation and validates domain constraints. It executes the tool, returns a correlated result to the model and decides whether to permit another round. Preserve call identifiers and handle multiple calls according to dependencies and provider protocol.
+
+## Tool design for controllability
+
+Expose narrow business operations such as get_ticket instead of arbitrary SQL or shell execution. Read-only operations still need tenant authorization. Mutating operations need confirmation where appropriate, idempotency keys and audit trails. Tool descriptions improve selection but are not security controls. Tool errors should carry useful safe codes, not private stack traces or secrets.
+
+When one call's arguments depend on another result, execute sequentially. Independent authorized reads can run concurrently within budgets. Set a maximum number of calls, timeout and fallback.
+
+## How the pieces fit together
+
+```mermaid
+sequenceDiagram
+ participant U as User
+ participant A as Application
+ participant M as Model
+ participant T as Ticket service
+ U->>A: What is case T1?
+ A->>M: Messages and tool schema
+ M-->>A: Proposed get_ticket(T1)
+ A->>A: Validate and authorize
+ A->>T: Read authorized ticket
+ T-->>A: Ticket status
+ A->>M: Correlated tool result
+ M-->>A: Grounded answer
+ A-->>U: Status
+```
+
+## Engineering example
+
+A fictional ticket lookup exposes one allowed operation. The lab uses a model-proposed fixture and trusted identity, not a real model call.
+
+## Build exercise
+
+:::note Local, illustrative lab
+The Python example is runnable with Python 3 and the standard library. It uses fictional records and deterministic inputs, not measured model output. It makes no network calls and incurs no API charges.
+:::
+
+Run `python3 examples/lessons/lesson_08.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_08.py)). Read the code before running it. The assertions encode the expected behavior.
+
+```python title="lesson_08.py"
+tickets = {"T1": {"tenant": "A", "status": "open"}}
+def dispatch(call, tenant):
+    if call.get("name") != "get_ticket":
+        raise PermissionError("tool denied")
+    args = call.get("arguments")
+    if not isinstance(args, dict) or set(args) != {"id"} or not isinstance(args["id"], str):
+        raise ValueError("invalid arguments")
+    ticket = tickets.get(args["id"])
+    if not ticket or ticket["tenant"] != tenant:
+        raise PermissionError("ticket unavailable")
+    return {"status": ticket["status"]}
+
+call = {"name": "get_ticket", "arguments": {"id": "T1"}}
+assert dispatch(call, "A") == {"status": "open"}
+try:
+    dispatch(call, "B")
+except PermissionError:
+    print("Cross-tenant request denied")
+else:
+    raise AssertionError("authorization bypass")
+```
+
+1. Predict the two results.
+2. Change the tool name to delete_ticket and verify rejection.
+3. Sketch how a request ID and tool call ID correlate the result in the next model request.
+
+
+
+## Check your understanding
+
+<Quiz questions={[{"question": "Who invokes the actual service?", "options": ["The LLM independently.", "Trusted application/tool code after checks."], "correct": 1, "explanation": "The model emits a proposal."}, {"question": "A read-only tool targets another tenant. What should happen?", "options": ["Deny access.", "Allow all reads."], "correct": 0, "explanation": "Read access also needs authorization."}, {"question": "Two independent reads are requested. May you run them in parallel?", "options": ["Never, because tools always require a fixed order.", "Yes, after authorization and budget checks."], "correct": 1, "explanation": "Dependencies and side effects determine concurrency."}, {"question": "Why return a tool result with a call identifier?", "options": ["So the model/application can correlate it to the request.", "To bypass input validation."], "correct": 0, "explanation": "Correlation preserves the conversation contract."}]}/>
+
+## Key takeaways
+
+- Models propose; applications execute.
+- Narrow tools and enforce caller permissions.
+- Control call count, duration and failures.
+
+## Further reading
+
+- [OpenAI chat completions reference](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create/) — One concrete provider contract; compare field names with your chosen API.
+- [Function calling guide](https://developers.openai.com/api/docs/guides/function-calling/) — Inspect one provider’s tool schema and result round trip.
+- [OWASP GenAI Security Project](https://genai.owasp.org/) — Review prompt injection, excessive agency and other application risks.
+
+**Next:** [Lesson 9: Streaming, caching, latency and cost](../applications/09-streaming-cost.mdx).

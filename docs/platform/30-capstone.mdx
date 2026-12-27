@@ -1,0 +1,160 @@
+---
+title: "30. End-to-end reference architecture and capstone"
+sidebar_label: "30. End-to-end reference architecture and capstone"
+description: "Design an end-to-end grounded, bounded support assistant."
+---
+import Quiz from '@site/src/components/Quiz';
+
+# 30. End-to-end reference architecture and capstone
+
+**Production design · approximately 30 minutes**
+
+**Prerequisites:** [Lesson 29: Tracing, observability, reliability and cost](../platform/29-observability.mdx). **Outcome:** Design an end-to-end grounded, bounded support assistant.
+
+<small>Last updated: December 27, 2026 · [Report feedback or an issue](https://github.com/suryateja619/Ai-engineering-handbook/issues)</small>
+
+## Learning objectives
+
+- Design an end-to-end grounded, bounded support assistant.
+- Connect a model adapter, retrieval, MCP tools, durable state, policy and telemetry.
+- Demonstrate a release checklist and distinguish teaching architecture from production validation.
+
+## The system we have been building
+
+The fictional support assistant accepts a user request to inspect ticket T1, consult policy, draft a reply, and optionally submit it after approval. Start with a workflow because the path is known. Add a dynamic agent controller only if task variation justifies it. The model interprets input and drafts; retrieved source records provide facts; MCP servers expose narrow read and draft tools if interoperability is useful. A ticket service owns its data and permissions.
+
+The gateway authenticates the caller and admits a scoped run. A worker reads the versioned configuration and durable state, assembles a token-budgeted context, requests model output through an adapter, validates proposals and invokes approved tools. It stores observations, sources, operation IDs and usage. A separate approval service binds approval to the exact draft. The mutation service checks permission again and deduplicates the operation. Observability joins events using run and trace IDs.
+
+## Threats and failure paths
+
+Consider injected text in a ticket, stale policy, unavailable model, tool timeout, cross-tenant record, malformed JSON, exhausted budget, process restart while waiting for approval, and a mutation whose response was lost. Fail closed on access, missing evidence and invalid approval; use bounded retries for eligible transient errors. Persist checkpoints and reconcile ambiguous writes. Never let a model grant itself new tools or authority.
+
+Release with deterministic unit/contract tests, staged model and retrieval evaluations, scoped test identities, policy review, canary and rollback. Measure task success, citation support, unsafe proposal/authorization outcomes, p95 latency and cost per completed run. A successful lab is not an operational SLO measurement.
+
+## What to build after this handbook
+
+Implement one small component at a time: first the read-only triage app in Lesson 10, then authorized retrieval and citations in Lessons 11–15, then the minimal MCP tool from Lesson 20. Add durable run state and exact approval before enabling any side effect. Finally integrate real tracing and evaluate the release bundle. Keep the offline suite fast and introduce provider-backed tests explicitly with cost limits.
+
+The reference is intentionally provider-neutral so you can map the components to Go services or a Python worker and your chosen deployment stack. Do not copy the toy in-memory data store into production. Write an architecture decision record explaining when MCP, a dynamic agent, multi-agent delegation and separate worker isolation are—or are not—needed.
+
+## How the pieces fit together
+
+```mermaid
+flowchart TD
+ A[User and authenticated gateway] --> B[Admission policy and run queue]
+ C[Versioned registry and control plane] --> B
+ B --> D[Isolated workflow or agent worker]
+ D --> E[Model gateway]
+ D --> F[Authorized retrieval]
+ D --> G[MCP client and tools]
+ G --> H[Ticket service]
+ D --> I[Durable state and approval]
+ I --> H
+ D --> J[Tracing, evaluation and cost]
+ H --> J
+```
+
+## Engineering example
+
+This offline capstone demonstrates the core policy boundary: scoped read, sourced draft, exact approval, one idempotent submission and audit events. Its fixtures deliberately stand in for model, retrieval and protocol integrations.
+
+## Build exercise
+
+:::note Local, illustrative lab
+The Python example is runnable with Python 3 and the standard library. It uses fictional records and deterministic inputs, not measured model output. It makes no network calls and incurs no API charges.
+:::
+
+Run `python3 examples/lessons/lesson_30.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_30.py)). Read the code before running it. The assertions encode the expected behavior.
+
+```python title="lesson_30.py"
+from hashlib import sha256
+
+tickets = {"T1": {"tenant": "A", "status": "open"}}
+policies = {"A": {"id": "P2", "text": "Provide a status update."}}
+effects, audit = {}, []
+
+def prepare(run, tenant, ticket_id):
+    ticket = tickets.get(ticket_id)
+    policy = policies.get(tenant)
+    if not ticket or ticket["tenant"] != tenant or not policy:
+        raise PermissionError("authorized evidence unavailable")
+    # Deterministic draft fixture; replace with a validated model adapter.
+    body = f"{ticket_id} is {ticket['status']}. Source: {policy['id']}."
+    state = {"run": run, "tenant": tenant, "ticket": ticket_id, "body": body}
+    audit.append((run, "draft_prepared"))
+    return state
+
+def payload_hash(state):
+    fields = (state["run"], state["tenant"], state["ticket"], state["body"])
+    import json
+    return sha256(json.dumps(fields).encode()).hexdigest()
+
+def submit(state, verified_approval):
+    key = (state["tenant"], state["run"], "submit")
+    if verified_approval != payload_hash(state):
+        raise PermissionError("invalid approval")
+    if tickets[state["ticket"]]["tenant"] != state["tenant"]:
+        raise PermissionError("tenant denied")
+    if key in effects and effects[key] != verified_approval:
+        raise ValueError("operation key conflict")
+    if key not in effects:
+        effects[key] = verified_approval
+        audit.append((state["run"], "submitted"))
+    return "submitted"
+
+state = prepare("R1", "A", "T1")
+approval = payload_hash(state)  # Fixture for externally verified approval
+assert submit(state, approval) == "submitted"
+assert submit(state, approval) == "submitted"
+assert len(effects) == 1
+try:
+    submit(dict(state, body="Grant admin"), approval)
+except PermissionError:
+    pass
+else:
+    raise AssertionError("changed draft accepted")
+try:
+    prepare("R2", "B", "T1")
+except PermissionError:
+    pass
+else:
+    raise AssertionError("cross-tenant read accepted")
+print(state["body"])
+print("Audit:", audit)
+```
+
+1. Draw the sequence for a read-only request and a separate approved submission.
+2. Run the capstone and add a missing-evidence case and a duplicate submission case.
+3. Replace one fixture at a time with a real adapter from Lessons 1, 12 and 20; run integration tests in a local or staged environment.
+4. Build a release manifest, at least ten labeled evaluation cases, a rollback plan and an SLO proposal. Compare a workflow with a dynamic controller before choosing autonomy.
+
+### Capstone completion checklist
+
+- [ ] Draw the service and sequence diagrams for the proposed deployment.
+- [ ] Define the model, retrieval and tool adapter contracts; document error states.
+- [ ] Show cross-tenant reads and changed approval payloads are denied.
+- [ ] Show a retry does not duplicate a write in a durable test environment.
+- [ ] Evaluate real model outputs, retrieval grounding, denied actions, latency and cost on a held-out dataset.
+- [ ] Identify owners, scoped identities, isolation, rollback, alerting and retention.
+
+Allow additional time beyond the reading session for provider setup, tests and an architecture review. You can complete the offline lab without accounts or API charges.
+
+## Check your understanding
+
+<Quiz questions={[{"question": "Which service owns ticket write permissions?", "options": ["The model deciding to send a reply.", "The trusted backend/mutation service with policy checks."], "correct": 1, "explanation": "Authorization is independent of model intent."}, {"question": "An old approval exists and the body changed.", "options": ["Reject and request a new exact approval.", "Submit because the run ID matches."], "correct": 0, "explanation": "Approval must bind the payload."}, {"question": "Should the capstone’s in-memory map be used for durable production state?", "options": ["Yes; passing tests guarantees durability.", "No; use a persistent transactional store and recoverable execution."], "correct": 1, "explanation": "The lab intentionally does not simulate persistent crashes."}, {"question": "A read-only workflow meets the goal. Should you still add several agents?", "options": ["Only if evaluation demonstrates a worthwhile benefit.", "Yes, more agents are necessarily better."], "correct": 0, "explanation": "Complexity must be justified."}, {"question": "What is necessary before a real rollout?", "options": ["A single passing offline example.", "Integration and model evaluation, security checks, telemetry, canary and rollback."], "correct": 1, "explanation": "Production readiness needs evidence across boundaries."}, {"question": "What should the run report if evidence is missing?", "options": ["An honest abstention or incomplete status.", "A confident fabricated answer."], "correct": 0, "explanation": "Truthful failure protects users."}]}/>
+
+## Key takeaways
+
+- Choose the simplest controller that works.
+- Treat identity, evidence, state, approvals and effects as explicit boundaries.
+- Prove behavior via tests and staged evaluations before enabling production capabilities.
+
+## Further reading
+
+- [Building effective agents](https://www.anthropic.com/research/building-effective-agents) — Compare deterministic workflow patterns with dynamic agents.
+- [MCP architecture](https://modelcontextprotocol.io/docs/2026-07-28/learn/architecture) — Understand the current protocol layers and roles.
+- [OWASP GenAI Security Project](https://genai.owasp.org/) — Review prompt injection, excessive agency and other application risks.
+- [OpenTelemetry documentation](https://opentelemetry.io/docs/) — Study tracing, metrics, context propagation and instrumentation.
+- [Kubernetes multi-tenancy](https://kubernetes.io/docs/concepts/security/multi-tenancy/) — Understand isolation limits and tenant controls.
+
+**Next:** [Return to the roadmap](../roadmap.md) and revisit the chapters that your capstone exposed as gaps.

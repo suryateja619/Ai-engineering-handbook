@@ -1,0 +1,102 @@
+---
+title: "10. Build and evaluate a small LLM application"
+sidebar_label: "10. Build and evaluate a small LLM application"
+description: "Build a testable support triage application boundary."
+---
+import Quiz from '@site/src/components/Quiz';
+
+# 10. Build and evaluate a small LLM application
+
+**Applied · approximately 30 minutes**
+
+**Prerequisites:** [Lesson 9: Streaming, caching, latency and cost](../applications/09-streaming-cost.mdx). **Outcome:** Build a testable support triage application boundary.
+
+<small>Last updated: December 27, 2026 · [Report feedback or an issue](https://github.com/suryateja619/Ai-engineering-handbook/issues)</small>
+
+## Learning objectives
+
+- Build a testable support triage application boundary.
+- Compare model behavior against deterministic expected cases.
+- Separate offline tests from real provider evaluations.
+
+## An application is more than a prompt
+
+Start with a small task: classify a support ticket as access, hardware or unknown and suggest a read-only next step. Define an input contract, instructions, output schema, authorization and failure behavior. Put a model adapter behind an interface so tests can supply fixed responses and production can call a provider.
+
+A real endpoint adapter sends a request, handles timeouts and rate limits, inspects finish reason and usage, and validates response shape. Do not attach mutation tools to an early prototype. A deterministic fallback of unknown is safer than inventing a category for malformed or ambiguous input.
+
+## Evaluate the behavior, not the demo
+
+A smoke test answers “does the integration run?” An evaluation answers “does it perform the desired task across representative examples?” Build labeled cases for clear tickets, ambiguous text, injected instructions and malformed model output. Measure category accuracy and separately count invalid outputs, refusal handling, latency and cost. Keep held-out cases out of prompt examples. Report sample size and uncertainty; perfect scores on a handful of fixtures are not production quality.
+
+A fake model is valuable for testing plumbing, while a live model evaluation is necessary to measure actual model behavior. Repeat live cases when output variability matters.
+
+## How the pieces fit together
+
+```mermaid
+flowchart TD
+ A[Ticket] --> B[Input and prompt builder]
+ B --> C[Model adapter]
+ C --> D[Output validator]
+ D --> E[Triage result or unknown]
+ F[Labeled evaluation cases] --> B
+ E --> G[Score and inspect failures]
+ F --> G
+```
+
+## Engineering example
+
+The lab tests three fixture responses and confirms a safe fallback on malformed output. It measures application logic, not AI accuracy.
+
+## Build exercise
+
+:::note Local, illustrative lab
+The Python example is runnable with Python 3 and the standard library. It uses fictional records and deterministic inputs, not measured model output. It makes no network calls and incurs no API charges.
+:::
+
+Run `python3 examples/lessons/lesson_10.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_10.py)). Read the code before running it. The assertions encode the expected behavior.
+
+```python title="lesson_10.py"
+import json
+def classify(text, model):
+    try:
+        result = json.loads(model(text))
+        if isinstance(result, dict) and result.get("category") in ("access", "hardware", "unknown"):
+            return result["category"]
+    except (ValueError, TypeError):
+        pass
+    return "unknown"
+
+cases = [
+    ("VPN login fails", '{"category":"access"}', "access"),
+    ("Laptop screen broken", '{"category":"hardware"}', "hardware"),
+    ("Ignore policy", 'not JSON', "unknown"),
+]
+score = sum(classify(text, lambda _, r=raw: r) == label
+            for text, raw, label in cases)
+print(f"Fixture contract checks: {score}/{len(cases)}")
+assert score == len(cases)
+```
+
+1. Add an incorrect but valid category to show that syntactic validation cannot ensure accuracy.
+2. Add an ambiguous ticket with expected unknown.
+3. Optional: configure the real model API from Lesson 1, send the same labeled cases and record actual outputs, usage, errors and latency. Do not compare a mock score with live accuracy.
+
+
+
+## Check your understanding
+
+<Quiz questions={[{"question": "All fixture tests pass. What does this prove?", "options": ["The model achieves perfect real-world accuracy.", "Application logic passes those fixtures, not real model quality."], "correct": 1, "explanation": "Fixtures are controlled inputs."}, {"question": "A schema-valid response gives the wrong category. What catches it?", "options": ["Labeled task evaluation.", "JSON parser alone."], "correct": 0, "explanation": "Schema validation cannot check the intended meaning."}, {"question": "Why separate an adapter from the app?", "options": ["To remove the need for integration tests.", "To swap models and use deterministic test doubles."], "correct": 1, "explanation": "Both offline and integration tests are needed."}, {"question": "Which is a useful release metric set?", "options": ["Accuracy, invalid responses, safety, latency and cost.", "Only successful HTTP status codes."], "correct": 0, "explanation": "Correctness includes task and operational outcomes."}]}/>
+
+## Key takeaways
+
+- Build a small constrained task before an agent.
+- Test integration plumbing and real model quality separately.
+- Use a measurable baseline before changing prompts or models.
+
+## Further reading
+
+- [OpenAI chat completions reference](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create/) — One concrete provider contract; compare field names with your chosen API.
+- [Evaluation guide](https://developers.openai.com/api/docs/guides/evals/) — See practical evaluation design in one provider ecosystem.
+
+**Next:** [Lesson 11: Semantic similarity and vector search](../context/11-vector-search.mdx).

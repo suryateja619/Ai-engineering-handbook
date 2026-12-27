@@ -1,0 +1,95 @@
+---
+title: "2. Tokens, tokenization and context windows"
+sidebar_label: "2. Tokens, tokenization and context windows"
+description: "Explain how text fits into a model context budget."
+---
+import Quiz from '@site/src/components/Quiz';
+
+# 2. Tokens, tokenization and context windows
+
+**Beginner · approximately 30 minutes**
+
+**Prerequisites:** [Lesson 1: Understanding AI and LLMs](../foundations/01-intro.mdx). **Outcome:** Explain how text fits into a model context budget.
+
+<small>Last updated: December 27, 2026 · [Report feedback or an issue](https://github.com/suryateja619/Ai-engineering-handbook/issues)</small>
+
+## Learning objectives
+
+- Explain how text fits into a model context budget.
+- Distinguish text characters, words and tokens.
+- Reserve room for generation and estimate cost from actual usage.
+
+## From text to token IDs
+
+A [token](../glossary.md#token) is a unit chosen by a model tokenizer. A tokenizer encodes text as a sequence of integer IDs, using a model-specific vocabulary and segmentation algorithm. A word can become several tokens; punctuation, whitespace, non-English scripts and code can tokenize differently. The reverse operation maps IDs back toward readable text. Token IDs are not semantic labels or probabilities.
+
+For example, the literal text `retrying` could be split into `retry` and `ing`, or represented differently by another tokenizer. Use the exact tokenizer for the deployed model; a count based on spaces is not an API billing measurement.
+
+## Context is a working set
+
+The [context window](../glossary.md#context-window) constrains the sequence available to the model. Think of it as a bounded working set, not a database or durable memory. Instructions, conversation, retrieved evidence and tool schemas can all consume input tokens. Generated tokens also require space. Some APIs impose distinct input or output limits, and accounting for multimodal input and reasoning tokens can differ.
+
+A safe input budget is the supported context capacity minus the planned output allowance, plus a safety margin for provider-specific framing. Preserve the system policy and essential evidence; trim low-priority history rather than blindly cutting the newest text. Reject requests that cannot fit safely.
+
+## Counting and cost
+
+For a fictional 8,000-token window, reserve 1,000 for output and 200 for overhead, leaving at most 6,800 input tokens. If instructions use 700, conversation uses 2,000 and retrieved evidence uses 3,500, 600 remain. Actual cost depends on reported usage and a provider's pricing categories, not how many words the user typed. A larger window is a capacity, not a guarantee the model will use every detail well.
+
+## How the pieces fit together
+
+```mermaid
+flowchart TD
+ A[Messages and evidence] --> B[Model-specific tokenizer]
+ B --> C[Input token IDs]
+ C --> D[Model context]
+ D --> E[Generated token IDs]
+ E --> F[Decoded reply]
+```
+
+## Engineering example
+
+Imagine a support assistant that has 30 ticket messages. Instead of passing every message, retain the current request, policy and a short relevant history. A budget check belongs in the request assembler before the API call.
+
+## Build exercise
+
+:::note Local, illustrative lab
+The Python example is runnable with Python 3 and the standard library. It uses fictional records and deterministic inputs, not measured model output. It makes no network calls and incurs no API charges.
+:::
+
+Run `python3 examples/lessons/lesson_02.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_02.py)). Read the code before running it. The assertions encode the expected behavior.
+
+```python title="lesson_02.py"
+capacity = 8000
+reserved_output = 1000
+margin = 200
+parts = {"policy": 700, "history": 2000, "evidence": 3500}
+remaining = capacity - reserved_output - margin - sum(parts.values())
+print("Remaining input budget:", remaining)
+assert remaining == 600
+parts["evidence"] += 800
+assert sum(parts.values()) > capacity - reserved_output - margin
+print("Second request must be trimmed or rejected")
+```
+
+1. Predict how much space remains before running the example.
+2. Increase the evidence count and decide what to trim.
+3. Optional: run the real model call from Lesson 1 with a short and longer request; compare usage, not whitespace counts.
+
+
+
+## Check your understanding
+
+<Quiz questions={[{"question": "A 4,000-token window reserves 800 output and 200 overhead. Can 3,100 input tokens fit?", "options": ["Yes; 3,100 is below 4,000.", "No; the safe input budget is 3,000."], "correct": 1, "explanation": "Reserve room for output and framing."}, {"question": "The same sentence costs different tokens in two models. Is this a bug?", "options": ["Not necessarily: tokenizers differ.", "Always: words must map to identical IDs."], "correct": 0, "explanation": "Vocabularies and segmentation vary."}, {"question": "An earlier conversation detail disappears after trimming. What happened?", "options": ["The model forgot its trained weights.", "The new inference lacks that context."], "correct": 1, "explanation": "Context and weights are separate."}, {"question": "How should you reconcile the bill?", "options": ["Reported usage and applicable price categories.", "Character count divided by four only."], "correct": 0, "explanation": "Heuristics are not billing records."}]}/>
+
+## Key takeaways
+
+- A token is not necessarily a word.
+- Budget the entire request plus generation; use model-specific measurement.
+- A context window is not durable memory.
+
+## Further reading
+
+- [Hugging Face LLM Course](https://huggingface.co/learn/llm-course/chapter1/1) — A deeper introduction to transformer-based language models.
+- [OpenAI chat completions reference](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create/) — One concrete provider contract; compare field names with your chosen API.
+
+**Next:** [Lesson 3: Transformers and attention](../foundations/03-transformers.mdx).

@@ -1,0 +1,95 @@
+---
+title: "27. Agent identity, access and governance"
+sidebar_label: "27. Agent identity, access and governance"
+description: "Distinguish user, workload and delegated identities."
+---
+import Quiz from '@site/src/components/Quiz';
+
+# 27. Agent identity, access and governance
+
+**Production design · approximately 30 minutes**
+
+**Prerequisites:** [Lesson 26: Runtime, isolation and scaling](../platform/26-runtime.mdx). **Outcome:** Distinguish user, workload and delegated identities.
+
+<small>Last updated: December 27, 2026 · [Report feedback or an issue](https://github.com/suryateja619/Ai-engineering-handbook/issues)</small>
+
+## Learning objectives
+
+- Distinguish user, workload and delegated identities.
+- Enforce action and resource scope at every boundary.
+- Design audit and governance controls for agent versions.
+
+## Whose authority is used?
+
+A user initiates a task; a workload identity identifies the agent runtime; a delegated credential may represent authorized actions on the user's behalf. These identities are distinct. Avoid a universal service token that lets every agent read and mutate everything. A tool should receive the least privilege needed and check the target resource and action against tenant, actor and applicable policy.
+
+Propagate a trustworthy caller context from the authenticated gateway rather than accepting an identity stated by the model. Short-lived credentials with explicit audience and scope reduce blast radius. Never insert bearer tokens into model context. Backend services independently enforce authorization; an upstream policy decision alone is insufficient for sensitive mutations.
+
+## Governance is a lifecycle
+
+Maintain a registry of agent versions, owners, approved models, tool capabilities, data classes, environment and risk level. Require policy review for new tools or widened scopes. Track which version is deployed and provide a kill switch or rollback path. Apply policy at admission, discovery, invocation and final side effects.
+
+Audit records should answer who requested what, what policy was evaluated, which tool was invoked, on which resource, what approval was used and what outcome occurred. Preserve correlation and retention while minimizing private content. Detect attempted access outside scope rather than logging raw credentials or every prompt indiscriminately.
+
+## How the pieces fit together
+
+```mermaid
+flowchart TD
+ A[Authenticated user] --> B[Agent gateway]
+ C[Agent version and workload identity] --> B
+ B --> D[Policy decision]
+ D -->|Scoped delegation| E[Tool service]
+ E --> F[Resource ACL]
+ D --> G[Audit event]
+ F --> G
+```
+
+## Engineering example
+
+The sample authorization rule intersects the actor tenant, workload capabilities and delegated user scope. It assumes identities were verified outside the function.
+
+## Build exercise
+
+:::note Local, illustrative lab
+The Python example is runnable with Python 3 and the standard library. It uses fictional records and deterministic inputs, not measured model output. It makes no network calls and incurs no API charges.
+:::
+
+Run `python3 examples/lessons/lesson_27.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_27.py)). Read the code before running it. The assertions encode the expected behavior.
+
+```python title="lesson_27.py"
+def permitted(actor, workload_scopes, action, resource_tenant):
+    return (actor["tenant"] == resource_tenant
+            and action in actor["scopes"]
+            and action in workload_scopes)
+
+actor = {"tenant": "A", "scopes": {"ticket:read", "ticket:write"}}
+workload = {"ticket:read"}
+assert permitted(actor, workload, "ticket:read", "A")
+assert not permitted(actor, workload, "ticket:write", "A")
+assert not permitted(actor, workload, "ticket:read", "B")
+print("Effective scope is the intersection")
+```
+
+1. Add write to workload scope and remove it from the user scope; predict denial.
+2. Design how an approval authority differs from a requester identity.
+3. Write an audit event schema without tokens, raw prompts or private ticket text.
+
+
+
+## Check your understanding
+
+<Quiz questions={[{"question": "The model output says the requester is an administrator.", "options": ["Treat it as authenticated.", "Use verified identity and resource policy, not output text."], "correct": 1, "explanation": "Model text is untrusted."}, {"question": "The user has write scope but the agent is read-only.", "options": ["Deny write.", "Use all user permissions automatically."], "correct": 0, "explanation": "Effective access must respect both boundaries."}, {"question": "A new agent version gains a mutation tool.", "options": ["Deploy without review because prompts are unchanged.", "Review risk, capability scope and deployment gates."], "correct": 1, "explanation": "Tools change the capability surface."}, {"question": "What should audit contain?", "options": ["Actor, version, action, resource reference, policy and outcome.", "Raw tokens and unrestricted private context."], "correct": 0, "explanation": "Audit needs evidence with privacy protection."}]}/>
+
+## Key takeaways
+
+- Keep user, workload and delegated identities separate.
+- Enforce least privilege at every sensitive operation.
+- Govern agent versions, capabilities and rollout.
+
+## Further reading
+
+- [OWASP GenAI Security Project](https://genai.owasp.org/) — Review prompt injection, excessive agency and other application risks.
+- [Kubernetes multi-tenancy](https://kubernetes.io/docs/concepts/security/multi-tenancy/) — Understand isolation limits and tenant controls.
+- [OAuth 2.0 security best current practice](https://www.rfc-editor.org/rfc/rfc9700.html) — Study credential and authorization security considerations.
+
+**Next:** [Lesson 28: Development lifecycle and evaluation gates](../platform/28-evaluation-gates.mdx).

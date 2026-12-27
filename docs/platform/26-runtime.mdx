@@ -1,0 +1,95 @@
+---
+title: "26. Runtime, isolation and scaling"
+sidebar_label: "26. Runtime, isolation and scaling"
+description: "Distinguish agent control plane from execution data plane."
+---
+import Quiz from '@site/src/components/Quiz';
+
+# 26. Runtime, isolation and scaling
+
+**Production design · approximately 30 minutes**
+
+**Prerequisites:** [Lesson 25: Human approval, failure handling and bounded autonomy](../agents/25-bounded-autonomy.mdx). **Outcome:** Distinguish agent control plane from execution data plane.
+
+<small>Last updated: December 27, 2026 · [Report feedback or an issue](https://github.com/suryateja619/Ai-engineering-handbook/issues)</small>
+
+## Learning objectives
+
+- Distinguish agent control plane from execution data plane.
+- Design isolated workers, admission control and bounded concurrency.
+- Choose runtime scaling metrics based on work and bottlenecks.
+
+## Runtime is the execution environment
+
+An agent platform separates management concerns from active runs. A control plane may register agent versions, configure tools, policies, credentials and rollout rules. The execution data plane accepts a run, loads the approved configuration, schedules work, calls models and tools, persists state and reports results. This is an architectural pattern rather than a mandatory product layout.
+
+A durable queue decouples admission from worker availability. Model calls and tool operations can have different latency and resource profiles. Assign each run a tenant, scoped identity, deadline and budget; workers should use a lease/checkpoint and reconcile before retrying effects. Workers waiting for approval should not reserve scarce compute indefinitely.
+
+## Isolation and scaling
+
+Isolation is about blast radius: process/container boundaries, network egress policy, file permissions, workload identity, quotas and secret scope. A namespace alone is not always a hard security boundary; Kubernetes multi-tenancy depends on the threat model. For sensitive or untrusted code execution, use stronger sandboxing, separate workers or nodes and narrow network access.
+
+Scale on queue age/depth, active runs, model/tool rate limits, worker saturation and p95 latency. More workers can worsen downstream rate limiting. Use admission control, per-tenant quotas, backpressure and bounded retries. Avoid noisy-neighbor effects and distinguish queued time from execution time. Actual sizing depends on traffic distribution and downstream capacity.
+
+## How the pieces fit together
+
+```mermaid
+flowchart TD
+ U[Clients] --> A[Admission and policy]
+ C[Control plane: versions and config] --> A
+ A --> Q[Durable queue]
+ Q --> W[Isolated worker pool]
+ W --> M[Model gateway]
+ W --> T[Tool gateway]
+ W --> S[Durable run state]
+ W --> O[Telemetry]
+```
+
+## Engineering example
+
+An illustrative scheduler has worker capacity and downstream capacity. The admission check caps concurrent work at the stricter limit; it is not a load test or a full fair scheduler.
+
+## Build exercise
+
+:::note Local, illustrative lab
+The Python example is runnable with Python 3 and the standard library. It uses fictional records and deterministic inputs, not measured model output. It makes no network calls and incurs no API charges.
+:::
+
+Run `python3 examples/lessons/lesson_26.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_26.py)). Read the code before running it. The assertions encode the expected behavior.
+
+```python title="lesson_26.py"
+worker_slots = 12
+provider_slots = 8
+tenant_limit = 3
+requested = 10
+active_for_tenant = 1
+admitted = min(requested, worker_slots, provider_slots,
+               tenant_limit - active_for_tenant)
+queued = requested - admitted
+print("Admitted:", admitted, "Queued:", queued)
+assert admitted == 2 and queued == 8
+```
+
+1. Increase worker capacity and predict whether more runs admit.
+2. Increase the tenant limit and compare the bottleneck.
+3. Design queue age, active runs and rejection metrics for a per-tenant dashboard.
+
+
+
+## Check your understanding
+
+<Quiz questions={[{"question": "Workers double but provider capacity stays fixed.", "options": ["Throughput must double.", "Throughput may remain bottlenecked by the provider."], "correct": 1, "explanation": "Downstream capacity constrains throughput."}, {"question": "Is a Kubernetes namespace alone always strong tenant isolation?", "options": ["No, evaluate workload threat model and enforce other controls.", "Yes, namespaces make all code safe."], "correct": 0, "explanation": "Isolation is layered."}, {"question": "An agent waits two hours for human approval.", "options": ["Keep a busy worker indefinitely.", "Persist state and release worker capacity."], "correct": 1, "explanation": "Durable state allows suspension."}, {"question": "What belongs in admission control?", "options": ["Tenant quotas, scopes, budgets and capacity checks.", "Only prompt temperature."], "correct": 0, "explanation": "Admission protects shared resources."}]}/>
+
+## Key takeaways
+
+- Separate configuration/control from execution.
+- Use layered isolation and least-privilege workers.
+- Scale with downstream constraints and backpressure.
+
+## Further reading
+
+- [Kubernetes multi-tenancy](https://kubernetes.io/docs/concepts/security/multi-tenancy/) — Understand isolation limits and tenant controls.
+- [Kubernetes resource quotas](https://kubernetes.io/docs/concepts/policy/resource-quotas/) — Explore namespaces and aggregate resource quota controls.
+- [OpenTelemetry documentation](https://opentelemetry.io/docs/) — Study tracing, metrics, context propagation and instrumentation.
+
+**Next:** [Lesson 27: Agent identity, access and governance](../platform/27-identity-governance.mdx).

@@ -15,10 +15,10 @@ Open http://localhost:3000 in your browser. For a production build: `npm run bui
 
 ## Content
 
-- `docs/roadmap.md` — 30-lesson plan, six phases.
-- `docs/foundations/01-intro.mdx` — complete first lesson with architecture, flows, sequence diagrams, an interactive demonstration and knowledge check.
+- `docs/roadmap.md` — 30 available lessons, six phases.
+- `docs/foundations/01-intro.mdx` — first lesson, with architecture, interactive demonstrations and a knowledge check.
 - `docs/glossary.md` — terminology reference.
-- `examples/` — Runnable Python code; Go fragments are labeled where used.
+- `examples/` — Runnable Python code; every lesson after Lesson 1 has an offline lab under `examples/lessons/`. Lesson 20 also has an optional MCP SDK integration.
 - `src/components/` — reusable teaching components.
 - `AGENTS.md` — writing and contribution standards for humans and AI assistants.
 

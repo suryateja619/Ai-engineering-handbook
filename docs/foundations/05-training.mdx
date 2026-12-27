@@ -1,0 +1,96 @@
+---
+title: "5. Training, fine-tuning, inference and hallucinations"
+sidebar_label: "5. Training, fine-tuning, inference and hallucinations"
+description: "Choose between prompt context, retrieval and weight updates."
+---
+import Quiz from '@site/src/components/Quiz';
+
+# 5. Training, fine-tuning, inference and hallucinations
+
+**Beginner · approximately 30 minutes**
+
+**Prerequisites:** [Lesson 4: Embeddings and representations](../foundations/04-embeddings.mdx). **Outcome:** Choose between prompt context, retrieval and weight updates.
+
+<small>Last updated: December 27, 2026 · [Report feedback or an issue](https://github.com/suryateja619/Ai-engineering-handbook/issues)</small>
+
+## Learning objectives
+
+- Choose between prompt context, retrieval and weight updates.
+- Explain pretraining and post-training at a high level.
+- Design an evidence-based check for hallucinations.
+
+## Training versus serving
+
+Pretraining a typical causal language model optimizes next-token predictions over large datasets using gradient-based updates to [weights](../glossary.md#weights). Post-training can include supervised instruction tuning and preference optimization to improve interaction behavior. Fine-tuning starts from an existing model and adjusts parameters (or a subset, such as adapters) on additional training data. [Inference](../glossary.md#inference) applies fixed parameters to the current context.
+
+A fine-tune has costs: curation, train/evaluation splits, compute, versioning, safety review and regression testing. It is usually a poor way to keep frequently changing support policies current. Retrieval can expose a new policy during inference without changing parameters.
+
+## Why hallucinations happen
+
+A hallucination is a fluent claim that is false or unsupported. Next-token training rewards predictive fit; it is not a guarantee a statement is sourced or true. A model may confidently provide an invented ticket ID, fabricate citations, or combine pieces of valid evidence incorrectly. Lower temperature may reduce variability but does not establish correctness.
+
+For a helpdesk service, require source IDs, verify they exist, check that claims are entailed by retrieved evidence, and allow a “not enough information” answer. A citation that merely exists is not sufficient; the content must actually support the claim.
+
+## Choosing the intervention
+
+Prompt engineering changes instructions for a request. Retrieval changes evidence supplied to the request. Fine-tuning changes model behavior through additional training. Choose based on the failure mode: formatting instability may benefit from structured outputs or fine-tuning; missing facts call for retrieval or a trusted tool; unauthorized actions require an external policy gate. Measure before and after against held-out cases.
+
+## How the pieces fit together
+
+```mermaid
+flowchart TD
+ A[Pretraining data] --> B[Base model]
+ B --> C[Post-training or fine-tuning]
+ C --> D[Versioned model weights]
+ E[Prompt and retrieved facts] --> F[Inference]
+ D --> F
+ F --> G[Answer and evidence check]
+```
+
+## Engineering example
+
+The fictional company return window changes from 30 to 14 days. Retrieve the new dated policy rather than fine-tuning every time a rule changes. The lab demonstrates a minimal exact-match check, not a general truth detector.
+
+## Build exercise
+
+:::note Local, illustrative lab
+The Python example is runnable with Python 3 and the standard library. It uses fictional records and deterministic inputs, not measured model output. It makes no network calls and incurs no API charges.
+:::
+
+Run `python3 examples/lessons/lesson_05.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_05.py)). Read the code before running it. The assertions encode the expected behavior.
+
+```python title="lesson_05.py"
+policy = {"returns_days": 14, "id": "policy-v2"}
+def check(answer):
+    return (answer.get("days") == policy["returns_days"]
+            and answer.get("source") == policy["id"])
+
+good = {"days": 14, "source": "policy-v2"}
+bad = {"days": 30, "source": "policy-v2"}
+assert check(good)
+assert not check(bad)
+print("Supported:", check(good), "Stale claim:", check(bad))
+```
+
+1. Predict which answer is grounded.
+2. Change the source ID on the correct answer and explain the result.
+3. List a held-out test set for a new support policy: valid, contradictory, missing and stale evidence.
+
+
+
+## Check your understanding
+
+<Quiz questions={[{"question": "A policy changes every week. What should you try first?", "options": ["Retrain a base model every week.", "Retrieve the latest authorized policy during inference."], "correct": 1, "explanation": "Dynamic truth belongs in trusted systems."}, {"question": "Can a valid citation still accompany a hallucination?", "options": ["Yes, if the text does not support the claim.", "No, a citation always proves the claim."], "correct": 0, "explanation": "Evidence entails a claim or it does not."}, {"question": "A fine-tune fixes formatting but worsens refusal behavior. What next?", "options": ["Assume all behaviors improved.", "Run safety and task regression tests before release."], "correct": 1, "explanation": "Training can introduce regressions."}, {"question": "Sending new chat context does what?", "options": ["Changes inference inputs, not necessarily weights.", "Updates weights by backpropagation each turn."], "correct": 0, "explanation": "Training and inference are distinct."}]}/>
+
+## Key takeaways
+
+- Use retrieval for current facts, fine-tuning for measured behavioral gaps.
+- Hallucinations can be false or unsupported outputs.
+- Evaluate behavior against evidence and held-out cases.
+
+## Further reading
+
+- [Google ML Crash Course](https://developers.google.com/machine-learning/crash-course) — Formal foundations and additional exercises.
+- [Hugging Face LLM Course](https://huggingface.co/learn/llm-course/chapter1/1) — A deeper introduction to transformer-based language models.
+
+**Next:** [Lesson 6: Messages, prompts and instruction hierarchy](../applications/06-messages.mdx).

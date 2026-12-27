@@ -1,0 +1,97 @@
+---
+title: "7. Sampling, temperature and structured outputs"
+sidebar_label: "7. Sampling, temperature and structured outputs"
+description: "Interpret temperature and top-p as decoding controls."
+---
+import Quiz from '@site/src/components/Quiz';
+
+# 7. Sampling, temperature and structured outputs
+
+**Applied · approximately 30 minutes**
+
+**Prerequisites:** [Lesson 6: Messages, prompts and instruction hierarchy](../applications/06-messages.mdx). **Outcome:** Interpret temperature and top-p as decoding controls.
+
+<small>Last updated: December 27, 2026 · [Report feedback or an issue](https://github.com/suryateja619/Ai-engineering-handbook/issues)</small>
+
+## Learning objectives
+
+- Interpret temperature and top-p as decoding controls.
+- Validate model JSON against a contract.
+- Distinguish parseable output from safe and factually correct output.
+
+## Why outputs vary
+
+The decoder receives vocabulary logits. Softmax maps them to probabilities. Temperature greater than zero divides logits before softmax: smaller positive values make high-scoring tokens more dominant and larger values flatten the distribution. Top-p keeps a smallest high-probability set reaching a cumulative mass threshold and samples inside it; top-k limits candidates by count. Exact parameter support and ordering vary across providers. Greedy decoding selects the highest-scoring token, but even “temperature zero” is not a universal guarantee of identical results.
+
+Tune based on task. Classification can favor low variability; creative alternatives may tolerate more. Do not use temperature as a substitute for tests, evidence or policy.
+
+## From natural language to contracts
+
+For a backend integration, ask for a structured response with constrained fields and allowed values. Some providers offer schema-constrained decoding; JSON mode may only guarantee well-formed JSON under documented conditions. Neither guarantees that the object fulfills business semantics. Handle refusal, truncation, missing fields, unsupported schemas and provider errors.
+
+Validate shape, allowed values and domain rules. “Priority: high” can be valid JSON yet incorrect. The trusted code that opens a case or sends a notification must enforce permissions and idempotency.
+
+## How the pieces fit together
+
+```mermaid
+flowchart TD
+ A[Vocabulary logits] --> B[Sampling or constrained decoding]
+ B --> C[Candidate response]
+ C --> D{Parse and validate}
+ D -->|Valid| E[Business policy check]
+ D -->|Invalid| F[Bounded retry or fallback]
+```
+
+## Engineering example
+
+The assistant must output a support category from a small enum. The fixture tests valid structure and a malicious extra field. The validation function is intentionally small; a production system could use JSON Schema or a typed validator.
+
+## Build exercise
+
+:::note Local, illustrative lab
+The Python example is runnable with Python 3 and the standard library. It uses fictional records and deterministic inputs, not measured model output. It makes no network calls and incurs no API charges.
+:::
+
+Run `python3 examples/lessons/lesson_07.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_07.py)). Read the code before running it. The assertions encode the expected behavior.
+
+```python title="lesson_07.py"
+import json
+def parse(raw):
+    data = json.loads(raw)
+    if not isinstance(data, dict) or set(data) != {"category", "priority"}:
+        raise ValueError("unexpected fields")
+    if data["category"] not in ("access", "hardware") or data["priority"] not in ("low", "high"):
+        raise ValueError("invalid enum")
+    return data
+
+assert parse('{"category":"access","priority":"high"}')["priority"] == "high"
+try:
+    parse('{"category":"access","priority":"high","admin":true}')
+except ValueError:
+    print("Rejected extra field")
+else:
+    raise AssertionError("invalid output accepted")
+```
+
+1. Change a valid enum to an invalid value and check the exception.
+2. Try a truncated JSON string; decide whether to retry or route to a human.
+3. Optional: request the same category several times with a configured provider; compare actual variability and its documented schema support.
+
+
+
+## Check your understanding
+
+<Quiz questions={[{"question": "Does low temperature make a claim true?", "options": ["Yes, with temperature zero.", "No; decoding variability is different from factual support."], "correct": 1, "explanation": "Grounding and verification are separate."}, {"question": "A schema-valid response requests a privileged action. What next?", "options": ["Enforce business authorization separately.", "Execute immediately."], "correct": 0, "explanation": "Shape validity is not permission."}, {"question": "The response ended due to length and contains half an object.", "options": ["Automatically append a closing brace and trust it.", "Treat it as incomplete; bounded retry or fallback."], "correct": 1, "explanation": "Truncation may omit important content."}, {"question": "What does top-p control?", "options": ["The cumulative probability mass of eligible sampled tokens.", "The maximum input token count."], "correct": 0, "explanation": "Sampling and context budgets are distinct."}]}/>
+
+## Key takeaways
+
+- Sampling controls how a token is chosen.
+- Schema adherence and semantic correctness are separate.
+- Handle error states explicitly.
+
+## Further reading
+
+- [OpenAI chat completions reference](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create/) — One concrete provider contract; compare field names with your chosen API.
+- [Structured outputs guide](https://developers.openai.com/api/docs/guides/structured-outputs/) — See one provider’s schema and refusal handling.
+
+**Next:** [Lesson 8: Function calling and tool execution](../applications/08-function-calling.mdx).

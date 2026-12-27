@@ -1,0 +1,97 @@
+---
+title: "21. Workflows versus agents and the execution loop"
+sidebar_label: "21. Workflows versus agents and the execution loop"
+description: "Distinguish developer-defined workflows from dynamic model-directed agents."
+---
+import Quiz from '@site/src/components/Quiz';
+
+# 21. Workflows versus agents and the execution loop
+
+**Intermediate · approximately 30 minutes**
+
+**Prerequisites:** [Lesson 20: Build and inspect a minimal MCP server](../mcp/20-mcp-server-lab.mdx). **Outcome:** Distinguish developer-defined workflows from dynamic model-directed agents.
+
+<small>Last updated: December 27, 2026 · [Report feedback or an issue](https://github.com/suryateja619/Ai-engineering-handbook/issues)</small>
+
+## Learning objectives
+
+- Distinguish developer-defined workflows from dynamic model-directed agents.
+- Explain the observe, decide, act, observe loop.
+- Implement termination, budget and policy checks.
+
+## Start with the simplest controller
+
+A workflow follows developer-defined steps or branches. A model can classify text inside a workflow without making the overall controller an agent. An [agent](../glossary.md#agent) uses a model to dynamically select actions toward a goal in response to state and observations. The distinction is who chooses the next step and whether the sequence is fixed, not whether tool calls exist.
+
+A support triage workflow might always classify, fetch policy, then draft. An agent may choose to fetch ticket status first, search for a policy, ask a clarifying question, or stop. This flexibility can handle unfamiliar tasks but adds uncertainty, cost and attack surface. Prefer a deterministic workflow when the process is known.
+
+## The bounded execution loop
+
+A controller maintains goal, state, permitted actions and remaining budgets. At each step it supplies context to the model, parses the proposed action, validates and authorizes it, executes it, then records the observation. It stops on a valid final result, human handoff, retry limit, deadline or budget exhaustion. The controller owns termination and permissions, not the model.
+
+Treat the model as a proposer. Every action must have a narrow contract; reject unknown operations. A repeated error or unchanged state can indicate a loop. Track progress and report incomplete work honestly rather than falsely announcing success.
+
+## How the pieces fit together
+
+```mermaid
+flowchart TD
+ A[Goal and run state] --> B[Model proposes next action]
+ B --> C{Allowed and within budget?}
+ C -->|No| D[Stop or hand off]
+ C -->|Yes| E[Execute tool]
+ E --> F[Record observation]
+ F --> G{Goal achieved?}
+ G -->|No| B
+ G -->|Yes| H[Final result]
+```
+
+## Engineering example
+
+The fictional assistant chooses a ticket read, then returns a final answer. A fixed sequence of proposed actions simulates a model so the control loop can be tested without API calls.
+
+## Build exercise
+
+:::note Local, illustrative lab
+The Python example is runnable with Python 3 and the standard library. It uses fictional records and deterministic inputs, not measured model output. It makes no network calls and incurs no API charges.
+:::
+
+Run `python3 examples/lessons/lesson_21.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_21.py)). Read the code before running it. The assertions encode the expected behavior.
+
+```python title="lesson_21.py"
+proposals = iter(["read_ticket", "finish"])
+observations = []
+for step in range(3):
+    action = next(proposals, "finish")
+    if action == "finish":
+        print("Completed with observations:", observations)
+        break
+    if action != "read_ticket":
+        raise PermissionError("unknown action")
+    observations.append("T1 open")
+else:
+    raise RuntimeError("step budget exhausted")
+assert observations == ["T1 open"]
+```
+
+1. Replace finish with repeated reads and verify the step budget stops the run.
+2. Add an unrecognized mutation action and verify it is rejected.
+3. Identify a fixed workflow that would solve this task more simply.
+
+
+
+## Check your understanding
+
+<Quiz questions={[{"question": "A pipeline always runs classify, retrieve and draft.", "options": ["It is automatically an autonomous agent.", "It is a workflow even if classification uses an LLM."], "correct": 1, "explanation": "Dynamic action selection is the distinction."}, {"question": "The model asks for another step after the budget expires.", "options": ["Stop or hand off.", "Always obey the model."], "correct": 0, "explanation": "The controller owns budget enforcement."}, {"question": "A read fails repeatedly.", "options": ["Loop indefinitely.", "Detect lack of progress and fall back."], "correct": 1, "explanation": "Bound retries and make failure explicit."}, {"question": "Who owns execution and permissions?", "options": ["The trusted application controller.", "The model output."], "correct": 0, "explanation": "Proposals must be checked."}]}/>
+
+## Key takeaways
+
+- Choose deterministic workflows before unnecessary autonomy.
+- Agents dynamically choose actions from state.
+- Bound every loop and report incomplete outcomes.
+
+## Further reading
+
+- [Building effective agents](https://www.anthropic.com/research/building-effective-agents) — Compare deterministic workflow patterns with dynamic agents.
+- [OWASP GenAI Security Project](https://genai.owasp.org/) — Review prompt injection, excessive agency and other application risks.
+
+**Next:** [Lesson 22: Reasoning, planning and tool selection](../agents/22-planning.mdx).

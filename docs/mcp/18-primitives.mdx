@@ -1,0 +1,95 @@
+---
+title: "18. Tools, resources and prompts"
+sidebar_label: "18. Tools, resources and prompts"
+description: "Distinguish MCP tools, resources and prompts."
+---
+import Quiz from '@site/src/components/Quiz';
+
+# 18. Tools, resources and prompts
+
+**Applied · approximately 30 minutes**
+
+**Prerequisites:** [Lesson 17: Hosts, clients and servers](../mcp/17-hosts-clients-servers.mdx). **Outcome:** Distinguish MCP tools, resources and prompts.
+
+<small>Last updated: December 27, 2026 · [Report feedback or an issue](https://github.com/suryateja619/Ai-engineering-handbook/issues)</small>
+
+## Learning objectives
+
+- Distinguish MCP tools, resources and prompts.
+- Choose a primitive for action, readable context and reusable interaction.
+- Apply authorization and trust boundaries to descriptors and results.
+
+## Three common server primitives
+
+A tool is a callable capability such as get_ticket(id) or draft_reply(ticket_id). It typically includes a description and input schema; the host may offer the model a selected subset. A resource is context addressed by a URI, such as a policy document or application record. Resource discovery and reading are distinct from tool invocation. A prompt is a reusable interaction template that can accept arguments and produce messages for a host to present or use.
+
+These are not mutually exclusive ways of representing every possible backend function: the design should communicate intent. You could expose a policy-search tool to find documents and resources to read known policy URIs. A support workflow prompt could help initiate a ticket review. Check negotiated capabilities and SDK documentation for exact methods and result types.
+
+## Trust and design
+
+Descriptions and returned text from a server can influence a model. Review and allowlist servers; treat descriptions, annotations and results as data rather than proof of safety. A tool that claims read-only behavior must still be enforced by the backend implementation. Resource URIs and prompt arguments must also be authorized. Do not expose secrets to the model just because a server can read them.
+
+Keep schemas understandable and narrow. Use stable identifiers, validate inputs, constrain sizes and return sensible error results. A mutating tool should be separate from drafting and require clear approval semantics.
+
+## How the pieces fit together
+
+```mermaid
+flowchart TD
+ A[MCP server capabilities] --> B[Tool: get_ticket]
+ A --> C[Resource: policy URI]
+ A --> D[Prompt: review ticket]
+ B --> E[Invoke action through checked handler]
+ C --> F[Read authorized context]
+ D --> G[Fill interaction template]
+```
+
+## Engineering example
+
+A ticket server offers a read tool, a policy resource and a review prompt. The fixture classifies these capabilities without pretending to implement MCP.
+
+## Build exercise
+
+:::note Local, illustrative lab
+The Python example is runnable with Python 3 and the standard library. It uses fictional records and deterministic inputs, not measured model output. It makes no network calls and incurs no API charges.
+:::
+
+Run `python3 examples/lessons/lesson_18.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_18.py)). Read the code before running it. The assertions encode the expected behavior.
+
+```python title="lesson_18.py"
+registry = {
+    "get_ticket": {"kind": "tool", "name": "get_ticket"},
+    "policy://returns": {"kind": "resource", "uri": "policy://returns"},
+    "review_ticket": {"kind": "prompt", "name": "review_ticket"},
+}
+def find(kind):
+    return [key for key, value in registry.items() if value["kind"] == kind]
+
+assert find("tool") == ["get_ticket"]
+assert find("resource") == ["policy://returns"]
+assert find("prompt") == ["review_ticket"]
+print("Tools:", find("tool"), "Resources:", find("resource"))
+```
+
+1. Classify “search policies by keyword,” “read policy P3,” and “review an onboarding case.”
+2. Add a draft_reply tool and a separate submit_reply tool; describe their risk difference.
+3. Describe how unauthorized resource reads should behave.
+
+
+
+## Check your understanding
+
+<Quiz questions={[{"question": "A stable policy document has a known URI.", "options": ["It must be a mutating tool.", "Consider a resource for readable context."], "correct": 1, "explanation": "Resources represent addressable context."}, {"question": "A server prompt is what?", "options": ["A reusable interaction template.", "A guaranteed higher-priority system instruction."], "correct": 0, "explanation": "The host decides how to use it."}, {"question": "A tool annotation says read-only. Can you trust that alone?", "options": ["Yes; annotations grant safety.", "No; enforce and verify backend behavior."], "correct": 1, "explanation": "Metadata is not an authorization mechanism."}, {"question": "Which is suitable for searching or changing backend records?", "options": ["A narrow tool with a schema and policy checks.", "Only a resource URI."], "correct": 0, "explanation": "Tools expose callable operations."}]}/>
+
+## Key takeaways
+
+- Tools act, resources provide context, prompts provide reusable interaction templates.
+- Authorization applies to all three.
+- Server metadata is not a safety guarantee.
+
+## Further reading
+
+- [MCP architecture](https://modelcontextprotocol.io/docs/2026-07-28/learn/architecture) — Understand the current protocol layers and roles.
+- [Official MCP Python SDK](https://py.sdk.modelcontextprotocol.io/) — Use the SDK documentation for installation, version compatibility and client/server integration.
+- [Official MCP Go SDK](https://go.sdk.modelcontextprotocol.io/) — Explore the same concepts in Go.
+
+**Next:** [Lesson 19: Transports, authorization and security](../mcp/19-transport-security.mdx).

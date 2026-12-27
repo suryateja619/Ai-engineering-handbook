@@ -1,0 +1,97 @@
+---
+title: "28. Development lifecycle and evaluation gates"
+sidebar_label: "28. Development lifecycle and evaluation gates"
+description: "Design AI application development and release stages."
+---
+import Quiz from '@site/src/components/Quiz';
+
+# 28. Development lifecycle and evaluation gates
+
+**Production design · approximately 30 minutes**
+
+**Prerequisites:** [Lesson 27: Agent identity, access and governance](../platform/27-identity-governance.mdx). **Outcome:** Design AI application development and release stages.
+
+<small>Last updated: December 27, 2026 · [Report feedback or an issue](https://github.com/suryateja619/Ai-engineering-handbook/issues)</small>
+
+## Learning objectives
+
+- Design AI application development and release stages.
+- Create evaluation gates covering task quality, safety and operations.
+- Use versioned baselines, canaries and rollback.
+
+## The unit of release is more than code
+
+An agent release includes code, model identifier and configuration, prompt version, tool schemas and implementations, retrieval/index version, policy and runtime config. Record this bundle so a failure can be reproduced and rolled back. Separate dev, staging and production data, credentials and tools. A test environment must not accidentally mutate production records.
+
+Use conventional unit, contract and integration tests for deterministic code. Add offline fixture tests for orchestration failure paths, and live or controlled model evaluations for task quality. Keep datasets with versioned cases and expected outcomes. Include refusals, adversarial instructions, missing evidence, tool errors, permission boundaries and longer runs. Evaluate representative slices, not only averages.
+
+## Gates and continuous improvement
+
+A gate compares candidate results to explicit thresholds: task success, grounding, policy violations, p95 latency and per-run cost. Security policy violations can be a hard veto even if aggregate accuracy improves. Use sufficient cases to support the decision; small samples are noisy. Review qualitative failures and avoid assuming one model-graded score is ground truth.
+
+Promote the same tested bundle through environments. A canary release limits exposure while collecting real outcomes; define rollback triggers and emergency stops before deploying. Monitor model drift, provider changes and index freshness. Feed sanitized failures back into the evaluation set, keeping training/examples distinct from held-out tests.
+
+## How the pieces fit together
+
+```mermaid
+flowchart TD
+ A[Versioned change bundle] --> B[Unit and contract tests]
+ B --> C[Offline and model evaluations]
+ C --> D{Quality and safety gates}
+ D -->|Fail| E[Fix and re-evaluate]
+ D -->|Pass| F[Staging integration]
+ F --> G[Limited canary]
+ G --> H{Observe thresholds}
+ H -->|Healthy| I[Promote]
+ H -->|Regression| J[Rollback]
+```
+
+## Engineering example
+
+The fixture checks candidate scores against fictional gates. These thresholds are examples, not recommended universal production SLOs.
+
+## Build exercise
+
+:::note Local, illustrative lab
+The Python example is runnable with Python 3 and the standard library. It uses fictional records and deterministic inputs, not measured model output. It makes no network calls and incurs no API charges.
+:::
+
+Run `python3 examples/lessons/lesson_28.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_28.py)). Read the code before running it. The assertions encode the expected behavior.
+
+```python title="lesson_28.py"
+def gate(metrics):
+    return (metrics["success"] >= 0.90
+            and metrics["violations"] == 0
+            and metrics["p95_ms"] <= 2500
+            and metrics["cost"] <= 0.02)
+
+candidate = {"success": .95, "violations": 1, "p95_ms": 2000, "cost": .01}
+assert not gate(candidate)
+candidate["violations"] = 0
+assert gate(candidate)
+print("Safety veto blocks an otherwise passing candidate")
+```
+
+1. Predict whether the initial candidate passes.
+2. Add a grounding score threshold and test a weak grounding candidate.
+3. Design a canary rollback trigger and version manifest for the fictional support assistant.
+
+
+
+## Check your understanding
+
+<Quiz questions={[{"question": "Task success improves but an access violation appears.", "options": ["Ignore it because the average improved.", "Block release under a zero-violation policy."], "correct": 1, "explanation": "Safety can be a hard gate."}, {"question": "A prompt changes but application code does not.", "options": ["Version and evaluate the release bundle again.", "No test needed because code is unchanged."], "correct": 0, "explanation": "Prompt changes can alter behavior."}, {"question": "All fixture-based tests are green.", "options": ["Claim production model accuracy.", "Run representative model and integration evaluations too."], "correct": 1, "explanation": "Fixtures test controlled deterministic paths."}, {"question": "A canary shows rising errors.", "options": ["Execute defined rollback/stop rules.", "Wait until all tenants are affected."], "correct": 0, "explanation": "Limited release reduces blast radius."}]}/>
+
+## Key takeaways
+
+- Version the whole behavior bundle.
+- Gate on quality, security, latency and cost.
+- Canary, observe and roll back with explicit criteria.
+
+## Further reading
+
+- [Evaluation guide](https://developers.openai.com/api/docs/guides/evals/) — Explore a concrete model evaluation workflow.
+- [OWASP GenAI Security Project](https://genai.owasp.org/) — Review prompt injection, excessive agency and other application risks.
+- [OpenTelemetry documentation](https://opentelemetry.io/docs/) — Study tracing, metrics, context propagation and instrumentation.
+
+**Next:** [Lesson 29: Tracing, observability, reliability and cost](../platform/29-observability.mdx).

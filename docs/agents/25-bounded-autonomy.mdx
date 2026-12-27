@@ -1,0 +1,98 @@
+---
+title: "25. Human approval, failure handling and bounded autonomy"
+sidebar_label: "25. Human approval, failure handling and bounded autonomy"
+description: "Classify actions by impact and decide when approval is needed."
+---
+import Quiz from '@site/src/components/Quiz';
+
+# 25. Human approval, failure handling and bounded autonomy
+
+**Intermediate · approximately 30 minutes**
+
+**Prerequisites:** [Lesson 24: Multi-agent orchestration and agent-to-agent communication](../agents/24-multi-agent.mdx). **Outcome:** Classify actions by impact and decide when approval is needed.
+
+<small>Last updated: December 27, 2026 · [Report feedback or an issue](https://github.com/suryateja619/Ai-engineering-handbook/issues)</small>
+
+## Learning objectives
+
+- Classify actions by impact and decide when approval is needed.
+- Bind approval to an exact action and caller.
+- Handle failures, cancellation, ambiguity and exhausted budgets safely.
+
+## Autonomy is a policy choice
+
+An agent may be allowed to read authorized records and draft a response without interruption, while sending replies, granting access or deleting records requires stronger checks. Define risk tiers by side effects, reversibility, data sensitivity and impact. Avoid unnecessary approvals for low-risk reads, but require explicit decision for high-risk actions. Some actions should be prohibited regardless of approval by an ordinary user.
+
+An approval is not a generic “yes.” Bind it to run ID, caller with approval authority, operation, exact payload or cryptographic digest, expiry and intended target. Re-check authorization and current state when executing; if the payload changed, the old approval does not apply. Record the approval event and resulting operation ID.
+
+## Failure is a normal state
+
+Classify failures into transient network/service issues, validation errors, authorization denial, contradictory evidence and uncertain mutation outcomes. Retry only appropriate transient failures with bounded backoff and jitter; never retry a denial as if it were transient. For uncertain writes, reconcile first. Define cancellation and compensation paths. Set time, token, cost, call and step limits independently.
+
+On a policy breach or timeout, stop safely and surface what occurred, what is incomplete and what decision is needed. A human may resume a durable run if policy permits. Log sensitive details only according to policy.
+
+## How the pieces fit together
+
+```mermaid
+flowchart TD
+ A[Proposed action] --> B{Authorized and valid?}
+ B -->|No| C[Deny and audit]
+ B -->|Yes| D{Approval required?}
+ D -->|No| E[Execute with stable operation key]
+ D -->|Yes| F[Persist exact approval request]
+ F --> G{Approved and unchanged?}
+ G -->|No| C
+ G -->|Yes| E
+ E --> H[Record result or reconcile]
+```
+
+## Engineering example
+
+The approval fixture binds a draft to its payload digest. Production systems also verify signer identity, expiry, authorization and transactional operation state.
+
+## Build exercise
+
+:::note Local, illustrative lab
+The Python example is runnable with Python 3 and the standard library. It uses fictional records and deterministic inputs, not measured model output. It makes no network calls and incurs no API charges.
+:::
+
+Run `python3 examples/lessons/lesson_25.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_25.py)). Read the code before running it. The assertions encode the expected behavior.
+
+```python title="lesson_25.py"
+from hashlib import sha256
+def digest(body):
+    return sha256(body.encode()).hexdigest()
+
+draft = "Reply to T1: case remains open."
+approval = {"run": "R1", "hash": digest(draft)}
+def approved(run, body):
+    return approval["run"] == run and approval["hash"] == digest(body)
+
+assert approved("R1", draft)
+assert not approved("R2", draft)
+assert not approved("R1", draft + " Grant admin.")
+print("Changed payload and run rejected")
+```
+
+1. Predict which three approval checks pass.
+2. Add an expiry timestamp and reject expired approvals.
+3. Design how the UI distinguishes a draft, a pending action and a successfully submitted reply.
+
+
+
+## Check your understanding
+
+<Quiz questions={[{"question": "The approved draft changes before execution.", "options": ["Reuse the approval silently.", "Require renewed approval for the changed payload."], "correct": 1, "explanation": "Approval binds to the specific intended action."}, {"question": "A tool returns forbidden. Should the agent retry repeatedly?", "options": ["No; authorization denial is not transient.", "Yes, until granted."], "correct": 0, "explanation": "Retries must respect policy."}, {"question": "A step budget is exhausted while evidence is missing.", "options": ["Declare success to the user.", "Stop and report incomplete work."], "correct": 1, "explanation": "Bounded autonomy requires honest failure."}, {"question": "What if a mutating tool times out?", "options": ["Reconcile with an operation key before retry.", "Send identical mutation with a new key immediately."], "correct": 0, "explanation": "An uncertain outcome could already have side effects."}]}/>
+
+## Key takeaways
+
+- Match autonomy to action risk.
+- Bind approvals and re-check authorization at execution.
+- Fail safely and reconcile uncertain changes.
+
+## Further reading
+
+- [Building effective agents](https://www.anthropic.com/research/building-effective-agents) — Compare deterministic workflow patterns with dynamic agents.
+- [OWASP GenAI Security Project](https://genai.owasp.org/) — Review prompt injection, excessive agency and other application risks.
+
+**Next:** [Lesson 26: Runtime, isolation and scaling](../platform/26-runtime.mdx).
