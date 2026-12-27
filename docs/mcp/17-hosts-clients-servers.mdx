@@ -1,0 +1,102 @@
+---
+title: "17. Hosts, clients and servers"
+sidebar_label: "17. Hosts, clients and servers"
+description: "Identify which process plays each MCP role."
+---
+import Quiz from '@site/src/components/Quiz';
+
+# 17. Hosts, clients and servers
+
+**Applied · approximately 30 minutes**
+
+**Prerequisites:** [Lesson 16: Why MCP exists and where it fits](../mcp/16-why-mcp.mdx). **Outcome:** Identify which process plays each MCP role.
+
+<small>Last updated: December 27, 2026 · [Report feedback or an issue](https://github.com/suryateja619/Ai-engineering-handbook/issues)</small>
+
+## Learning objectives
+
+- Identify which process plays each MCP role.
+- Explain capability negotiation, message correlation and error handling.
+- Distinguish server capabilities from unrelated model capabilities.
+
+## Three roles, not three models
+
+The host is the AI application that owns the user experience, model integration, connections, consent and context assembly. Its MCP client handles protocol messages for a server connection. The MCP server exposes capabilities backed by local or remote implementation. A host can maintain clients for different servers and selectively expose their tools to a model.
+
+The protocol uses JSON-RPC-style messages: a request has a method, parameters where required and an ID; the associated response has the corresponding ID and a result or error. Notifications have no request ID and do not expect a response. Protocol editions differ in discovery and lifecycle details. Use the official specification and SDK that match your deployment; do not hardcode an initialization or discovery sequence based on a different edition.
+
+## Discover, route, correlate
+
+Before relying on optional capabilities, negotiate or discover what versions and features are supported according to the applicable protocol edition. Ask a server to list tools only if it supports tools. Cache descriptors with a refresh strategy. For each requested operation, route the request to the correct server, handle transport and protocol errors, and associate the result with its original request.
+
+Servers may share tool names. A host can disambiguate them with its own routing metadata (for example, tickets:get_status), but the on-wire tool name must match the server descriptor. Never concatenate results from unrelated users or sessions.
+
+## How the pieces fit together
+
+```mermaid
+sequenceDiagram
+ participant H as Host
+ participant C as MCP client
+ participant S as MCP server
+ H->>C: Connect to selected server
+ C->>S: Discover supported capabilities
+ S-->>C: Versions and features
+ H->>C: Request tools
+ C->>S: tools/list
+ S-->>C: Tool descriptions
+ H->>C: Approved tool call
+ C->>S: tools/call
+ S-->>C: Correlated result
+ C-->>H: Result
+```
+
+## Engineering example
+
+Two servers use the same tool name. The routing fixture ensures that selecting the ticket server cannot accidentally invoke the policy server. This is a host-side abstraction, not a live protocol session.
+
+## Build exercise
+
+:::note Local, illustrative lab
+The Python example is runnable with Python 3 and the standard library. It uses fictional records and deterministic inputs, not measured model output. It makes no network calls and incurs no API charges.
+:::
+
+Run `python3 examples/lessons/lesson_17.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_17.py)). Read the code before running it. The assertions encode the expected behavior.
+
+```python title="lesson_17.py"
+servers = {
+    "tickets": {"get_status": lambda: "ticket open"},
+    "policy": {"get_status": lambda: "policy active"},
+}
+def route(server_name, tool_name):
+    if server_name not in servers or tool_name not in servers[server_name]:
+        raise ValueError("unknown capability")
+    return servers[server_name][tool_name]()
+
+assert route("tickets", "get_status") == "ticket open"
+assert route("policy", "get_status") == "policy active"
+print("Host route disambiguates equal tool names")
+```
+
+1. Rename one server and verify that the host routing key must change.
+2. Sketch how two in-flight request IDs are matched to their responses.
+3. Explain how a host should behave if a server no longer advertises tools.
+
+
+
+## Check your understanding
+
+<Quiz questions={[{"question": "Who assembles model-visible context?", "options": ["Every MCP server independently.", "The host application."], "correct": 1, "explanation": "The host coordinates model integration."}, {"question": "Two servers advertise get_status.", "options": ["Keep a server-specific route plus tool name.", "Assume the tools are identical."], "correct": 0, "explanation": "Names may collide across servers."}, {"question": "A feature is missing from negotiated capabilities.", "options": ["Call it anyway and ignore errors.", "Do not assume it is available."], "correct": 1, "explanation": "Capability discovery prevents incompatible calls."}, {"question": "What connects a JSON-RPC response to a request?", "options": ["The request ID.", "The number of model tokens."], "correct": 0, "explanation": "IDs correlate responses."}]}/>
+
+## Key takeaways
+
+- The host owns coordination, clients speak the protocol, servers expose capabilities.
+- Use negotiated capabilities and correct routing.
+- Match SDK and specification editions.
+
+## Further reading
+
+- [MCP architecture](https://modelcontextprotocol.io/docs/2026-07-28/learn/architecture) — Understand the current protocol layers and roles.
+- [Official MCP Go SDK](https://go.sdk.modelcontextprotocol.io/) — Explore the same concepts in Go.
+- [Official MCP Python SDK](https://py.sdk.modelcontextprotocol.io/) — Use the SDK documentation for installation, version compatibility and client/server integration.
+
+**Next:** [Lesson 18: Tools, resources and prompts](../mcp/18-primitives.mdx).

@@ -1,0 +1,92 @@
+---
+title: "16. Why MCP exists and where it fits"
+sidebar_label: "16. Why MCP exists and where it fits"
+description: "Explain what MCP standardizes and what it does not."
+---
+import Quiz from '@site/src/components/Quiz';
+
+# 16. Why MCP exists and where it fits
+
+**Applied · approximately 30 minutes**
+
+**Prerequisites:** [Lesson 15: Knowledge graphs and grounding evaluation](../context/15-knowledge-graphs.mdx). **Outcome:** Explain what MCP standardizes and what it does not.
+
+<small>Last updated: December 27, 2026 · [Report feedback or an issue](https://github.com/suryateja619/Ai-engineering-handbook/issues)</small>
+
+## Learning objectives
+
+- Explain what MCP standardizes and what it does not.
+- Compare direct API integration with reusable MCP servers.
+- Locate MCP between the agent application and external services.
+
+## The integration problem
+
+Suppose several AI applications need ticket lookup, policy search and a calendar. Each host could implement every provider-specific API adapter and define its own tool registration contract. MCP, the [Model Context Protocol](../glossary.md#mcp), supplies a standard interface for AI applications to discover and use capabilities from servers. A server may wrap an existing REST API, database or local process. Hosts and servers still need to agree on supported protocol features.
+
+MCP is not a replacement for every REST API, a model, an agent framework or an authorization decision engine. It standardizes interaction at the integration boundary. The host can translate discovered tool schemas into the model provider's function-calling format and route an approved model request to an MCP client. A server executes its implementation, which may call a separate backend.
+
+## Where it pays off
+
+For one application and one internal API, direct integration may be simpler. When many hosts need the same capabilities, a narrow MCP server can reduce repeated adapter work and centralize the tool contract. Backend authorization, testing, availability, version compatibility and governance remain necessary. Avoid wrapping every endpoint mechanically; expose business-level operations useful to the task.
+
+MCP can be used without a language model (for example, an inspector or test client). An AI agent can also use tools without MCP. Think of the protocol as an optional interoperability layer.
+
+## How the pieces fit together
+
+```mermaid
+flowchart TD
+ A[User] --> B[AI host and model adapter]
+ B --> C[MCP client]
+ C --> D[MCP ticket server]
+ D --> E[Existing ticket API]
+ C --> F[MCP policy server]
+ F --> G[Document service]
+```
+
+## Engineering example
+
+Two fictional hosts both want a ticket-status capability. An adapter-based lab compares the number of integrations, not actual engineering cost or the MCP wire protocol.
+
+## Build exercise
+
+:::note Local, illustrative lab
+The Python example is runnable with Python 3 and the standard library. It uses fictional records and deterministic inputs, not measured model output. It makes no network calls and incurs no API charges.
+:::
+
+Run `python3 examples/lessons/lesson_16.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_16.py)). Read the code before running it. The assertions encode the expected behavior.
+
+```python title="lesson_16.py"
+hosts = ["desktop", "support_agent", "cli"]
+services = ["tickets", "policy"]
+direct_adapters = len(hosts) * len(services)
+server_adapters = len(services)
+host_clients = len(hosts)
+print("Direct pairings:", direct_adapters)
+print("Illustrative shared interfaces:", server_adapters + host_clients)
+assert direct_adapters == 6
+assert server_adapters + host_clients == 5
+```
+
+1. Increase the host count and compare pairings.
+2. Name work that remains on every host even when MCP is shared.
+3. Identify one tool that should stay a direct backend integration rather than be exposed to a model.
+
+
+
+## Check your understanding
+
+<Quiz questions={[{"question": "Does MCP itself decide which action an agent takes?", "options": ["Yes; MCP is an agent planner.", "No; the host/model/application chooses an action."], "correct": 1, "explanation": "MCP standardizes capability exchange."}, {"question": "Can a server wrap an existing REST API?", "options": ["Yes.", "No; MCP replaces all REST services."], "correct": 0, "explanation": "MCP can be an adapter layer."}, {"question": "If an MCP tool is discovered, is it automatically authorized?", "options": ["Yes, discovery grants permission.", "No; access checks still apply."], "correct": 1, "explanation": "Discovery is not authorization."}, {"question": "Can an inspector call MCP without an LLM?", "options": ["Yes.", "No, a model is mandatory."], "correct": 0, "explanation": "The protocol is independent of inference."}]}/>
+
+## Key takeaways
+
+- MCP is a protocol for exchanging context and capabilities.
+- It complements existing APIs and tool calling.
+- Interoperability does not remove application policy.
+
+## Further reading
+
+- [MCP architecture](https://modelcontextprotocol.io/docs/2026-07-28/learn/architecture) — Understand the current protocol layers and roles.
+- [Official MCP Go SDK](https://go.sdk.modelcontextprotocol.io/) — Explore the same concepts in Go.
+- [Official MCP Python SDK](https://py.sdk.modelcontextprotocol.io/) — Use the SDK documentation for installation, version compatibility and client/server integration.
+
+**Next:** [Lesson 17: Hosts, clients and servers](../mcp/17-hosts-clients-servers.mdx).

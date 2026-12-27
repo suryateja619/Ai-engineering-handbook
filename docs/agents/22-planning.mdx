@@ -1,0 +1,96 @@
+---
+title: "22. Reasoning, planning and tool selection"
+sidebar_label: "22. Reasoning, planning and tool selection"
+description: "Separate a proposed plan from verified execution state."
+---
+import Quiz from '@site/src/components/Quiz';
+
+# 22. Reasoning, planning and tool selection
+
+**Intermediate · approximately 30 minutes**
+
+**Prerequisites:** [Lesson 21: Workflows versus agents and the execution loop](../agents/21-execution-loop.mdx). **Outcome:** Separate a proposed plan from verified execution state.
+
+<small>Last updated: December 27, 2026 · [Report feedback or an issue](https://github.com/suryateja619/Ai-engineering-handbook/issues)</small>
+
+## Learning objectives
+
+- Separate a proposed plan from verified execution state.
+- Design tool selection with explicit schemas and constraints.
+- Evaluate plans without relying on hidden reasoning.
+
+## Planning is proposed future work
+
+An agent may convert a goal into proposed steps such as read the ticket, locate policy, draft a reply. It can use tool results to revise the plan. A plan is not evidence the steps ran; record completed actions independently. Models can provide concise summaries of their action choices or explicit plans, but private internal reasoning is not a reliable audit interface. Verify observable actions, tool results and outcome instead.
+
+Select tools from a limited, relevant set with clear descriptions and schemas. Too many similar tools create confusion and context cost. Require structured arguments and enforce dependencies: drafting a policy-based response should require an authorized policy lookup before the draft is considered grounded.
+
+## Plan validation and replanning
+
+A proposed plan can contain unknown actions, cycles, missing prerequisites or unsafe mutations. Validate it against a graph of allowed operations and their preconditions. If evidence conflicts or a step fails, replan within remaining budgets or route to a human. A model's confident explanation cannot bypass the gate.
+
+Compare simple planning patterns: fixed branching for predictable tasks, model routing for selecting among known sub-workflows, and dynamic loops for less predictable goals. Measure completion, unsafe proposals, redundant calls and budget consumption.
+
+## How the pieces fit together
+
+```mermaid
+flowchart TD
+ A[Goal and state] --> B[Candidate plan]
+ B --> C{Allowed actions and dependencies?}
+ C -->|No| D[Revise or decline]
+ C -->|Yes| E[Execute next checked step]
+ E --> F[Observation updates state]
+ F --> B
+```
+
+## Engineering example
+
+The support assistant may draft only after a policy lookup. This validator checks a proposed order; the runtime still needs to check actual execution and authorization.
+
+## Build exercise
+
+:::note Local, illustrative lab
+The Python example is runnable with Python 3 and the standard library. It uses fictional records and deterministic inputs, not measured model output. It makes no network calls and incurs no API charges.
+:::
+
+Run `python3 examples/lessons/lesson_22.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_22.py)). Read the code before running it. The assertions encode the expected behavior.
+
+```python title="lesson_22.py"
+prereqs = {"read_ticket": set(), "lookup_policy": {"read_ticket"},
+           "draft": {"lookup_policy"}}
+def valid(plan):
+    seen = set()
+    for step in plan:
+        if step not in prereqs or step in seen or not prereqs[step] <= seen:
+            return False
+        seen.add(step)
+    return "draft" in seen
+
+assert valid(["read_ticket", "lookup_policy", "draft"])
+assert not valid(["draft", "read_ticket"])
+assert not valid(["read_ticket", "delete_ticket", "draft"])
+print("Plan dependencies verified")
+```
+
+1. Predict which three plans are accepted.
+2. Add a step for human approval after drafting; prevent it from appearing before the draft.
+3. Describe how to recover when lookup_policy fails during execution despite a valid plan.
+
+
+
+## Check your understanding
+
+<Quiz questions={[{"question": "A model says it read the policy but no tool result exists.", "options": ["Mark the action complete.", "Treat lookup as unverified."], "correct": 1, "explanation": "A plan or statement is not execution evidence."}, {"question": "A valid plan includes an authorized-looking action whose record is restricted.", "options": ["Check runtime authorization anyway.", "Trust the plan validation."], "correct": 0, "explanation": "Plan legality does not prove caller permission."}, {"question": "An observation contradicts planned assumptions.", "options": ["Blindly follow the stale plan.", "Replan within remaining bounds or hand off."], "correct": 1, "explanation": "Observations can change the next action."}, {"question": "How should you audit decisions?", "options": ["Record observable choices, results, policy checks and outcomes.", "Require hidden internal reasoning as proof."], "correct": 0, "explanation": "External evidence is auditable."}]}/>
+
+## Key takeaways
+
+- Plans are hypotheses, not completed actions.
+- Validate action order and runtime constraints.
+- Instrument outcomes instead of relying on hidden reasoning.
+
+## Further reading
+
+- [Building effective agents](https://www.anthropic.com/research/building-effective-agents) — Compare deterministic workflow patterns with dynamic agents.
+- [OWASP GenAI Security Project](https://genai.owasp.org/) — Review prompt injection, excessive agency and other application risks.
+
+**Next:** [Lesson 23: Agent state, memory and durable execution](../agents/23-durable-state.mdx).

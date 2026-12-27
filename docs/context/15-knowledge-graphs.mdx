@@ -1,0 +1,97 @@
+---
+title: "15. Knowledge graphs and grounding evaluation"
+sidebar_label: "15. Knowledge graphs and grounding evaluation"
+description: "Represent entities and relationships as a graph."
+---
+import Quiz from '@site/src/components/Quiz';
+
+# 15. Knowledge graphs and grounding evaluation
+
+**Applied · approximately 30 minutes**
+
+**Prerequisites:** [Lesson 14: Context engineering and memory](../context/14-context-memory.mdx). **Outcome:** Represent entities and relationships as a graph.
+
+<small>Last updated: December 27, 2026 · [Report feedback or an issue](https://github.com/suryateja619/Ai-engineering-handbook/issues)</small>
+
+## Learning objectives
+
+- Represent entities and relationships as a graph.
+- Understand when graph traversal complements semantic retrieval.
+- Evaluate answers for supporting evidence and access scope.
+
+## Why relationships matter
+
+A knowledge graph represents entities as nodes and labeled relationships as edges. For a support system, a ticket may concern an application, which depends on a service owned by a team. A graph lets you traverse these relationships explicitly. It can complement vector retrieval when the query asks “which team owns the service this ticket depends on?” rather than matching a passage.
+
+A graph is only as correct as its data. Use stable entity IDs, typed relationships, provenance, timestamps and source authorization. Resolve duplicates and conflicting edges through deterministic rules or human review. Generated entity extraction can propose edges but does not establish truth.
+
+## Graph plus text grounding
+
+Graph traversal can identify a specific service, then retrieve its current runbook. The context builder supplies the relevant edges and text with source IDs. Evaluate relation accuracy (did the path connect the right entities?) and answer support (does the evidence entail the claim?). A plausible answer with the wrong entity name is incorrect even if fluent.
+
+For a graph with access-restricted nodes or edges, authorize every traversed edge and returned fact; masking just the final result may leak a private relationship. Limit traversal depth and result size to avoid runaway queries.
+
+## How the pieces fit together
+
+```mermaid
+flowchart LR
+ T[Ticket T1] -->|concerns| A[App Atlas]
+ A -->|depends on| S[Auth service]
+ S -->|owned by| O[Identity team]
+ S -->|documented in| R[Runbook]
+```
+
+## Engineering example
+
+The miniature graph is a dictionary of typed edges. The deterministic path shows which team owns the service related to the ticket; a production graph would include access constraints and provenance per edge.
+
+## Build exercise
+
+:::note Local, illustrative lab
+The Python example is runnable with Python 3 and the standard library. It uses fictional records and deterministic inputs, not measured model output. It makes no network calls and incurs no API charges.
+:::
+
+Run `python3 examples/lessons/lesson_15.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_15.py)). Read the code before running it. The assertions encode the expected behavior.
+
+```python title="lesson_15.py"
+edges = {
+    ("T1", "concerns"): "Atlas",
+    ("Atlas", "depends_on"): "Auth",
+    ("Auth", "owned_by"): "Identity",
+}
+def owner(ticket):
+    path = [ticket]
+    for relation in ("concerns", "depends_on", "owned_by"):
+        next_id = edges.get((path[-1], relation))
+        if next_id is None:
+            return None
+        path.append(next_id)
+    return path
+
+print(owner("T1"))
+assert owner("T1") == ["T1", "Atlas", "Auth", "Identity"]
+assert owner("T2") is None
+```
+
+1. Add a different application’s path and confirm its owner.
+2. Remove the owner edge; explain why the answer should abstain.
+3. Design a grounding test where the correct team is mentioned but the evidence points to another app.
+
+
+
+## Check your understanding
+
+<Quiz questions={[{"question": "When is a graph useful?", "options": ["Replacing every text search regardless of query.", "Following typed relationships between known entities."], "correct": 1, "explanation": "Graphs and text retrieval complement each other."}, {"question": "The model invents an edge during extraction.", "options": ["Validate and attach provenance before publishing.", "Accept because it is a graph."], "correct": 0, "explanation": "Graph data can also be wrong."}, {"question": "An intermediate relationship is private.", "options": ["Reveal it if final node is public.", "Authorize the traversal; do not expose that path."], "correct": 1, "explanation": "Relationships can themselves be sensitive."}, {"question": "Which metric checks whether a claim follows from evidence?", "options": ["Grounding/entailment evaluation.", "Only vector similarity."], "correct": 0, "explanation": "Similarity is not logical support."}]}/>
+
+## Key takeaways
+
+- Graphs make relationships explicit.
+- Use graph retrieval alongside textual evidence when useful.
+- Evaluate provenance, permissions and claim support.
+
+## Further reading
+
+- [W3C RDF primer](https://www.w3.org/TR/rdf11-primer/) — A standards-based introduction to graph statements.
+- [OWASP GenAI Security Project](https://genai.owasp.org/) — Review prompt injection, excessive agency and other application risks.
+
+**Next:** [Lesson 16: Why MCP exists and where it fits](../mcp/16-why-mcp.mdx).

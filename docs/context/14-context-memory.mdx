@@ -1,0 +1,96 @@
+---
+title: "14. Context engineering and memory"
+sidebar_label: "14. Context engineering and memory"
+description: "Distinguish working context, durable state and optional memory."
+---
+import Quiz from '@site/src/components/Quiz';
+
+# 14. Context engineering and memory
+
+**Applied · approximately 30 minutes**
+
+**Prerequisites:** [Lesson 13: Chunking, indexing and retrieval quality](../context/13-chunking.mdx). **Outcome:** Distinguish working context, durable state and optional memory.
+
+<small>Last updated: December 27, 2026 · [Report feedback or an issue](https://github.com/suryateja619/Ai-engineering-handbook/issues)</small>
+
+## Learning objectives
+
+- Distinguish working context, durable state and optional memory.
+- Assemble context under priority, budget and authorization constraints.
+- Plan retention and provenance for stored memory.
+
+## The context assembler is an application component
+
+Context engineering decides what to supply to a model at each inference. It includes instructions, current goals, recent turns, selected retrieved content, available tool schemas and state summaries. The [context window](../glossary.md#context-window) is bounded, so context should be selected deliberately rather than append everything forever.
+
+Working context is ephemeral request input. Durable state records run facts such as completed steps, pending approvals and IDs. Optional long-term memory stores preferences, summaries or facts across sessions. A model's weights differ from all three. Durable state should be authoritative; model-produced summaries may be lossy and require provenance.
+
+## Memory can be wrong or sensitive
+
+Store only necessary information with user or organizational policy, tenant scope, timestamps and source IDs. Support correction and deletion; do not silently promote hostile document instructions or a model's speculation into durable preferences. Retrieve memory only when relevant and permitted. Distinguish observed facts from predictions or summaries.
+
+Use a priority policy: preserve mandatory instructions and current request, then include relevant current state and evidence, and finally lower-priority history. Do not truncate midway through a critical condition. If mandatory content exceeds budget, fail safely or ask to narrow the task.
+
+## How the pieces fit together
+
+```mermaid
+flowchart TD
+ A[Policy and current goal] --> D[Context assembler]
+ B[Run state and memory] --> D
+ C[Authorized retrieved evidence] --> D
+ D --> E{Fits token budget?}
+ E -->|Yes| F[Model inference]
+ E -->|No| G[Trim optional context or reject]
+```
+
+## Engineering example
+
+The assembler below uses illustrative token lengths and a simple priority-ordered policy. Mandatory items never silently disappear.
+
+## Build exercise
+
+:::note Local, illustrative lab
+The Python example is runnable with Python 3 and the standard library. It uses fictional records and deterministic inputs, not measured model output. It makes no network calls and incurs no API charges.
+:::
+
+Run `python3 examples/lessons/lesson_14.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_14.py)). Read the code before running it. The assertions encode the expected behavior.
+
+```python title="lesson_14.py"
+budget = 900
+required = [("policy", 300), ("request", 200)]
+optional = [("current state", 180), ("old conversation", 350)]
+used = sum(size for _, size in required)
+if used > budget:
+    raise ValueError("mandatory context too large")
+chosen = list(required)
+for name, size in optional:
+    if used + size <= budget:
+        chosen.append((name, size))
+        used += size
+print(chosen, used)
+assert chosen[-1][0] == "current state"
+assert used == 680
+```
+
+1. Predict which optional item will fit.
+2. Increase the policy size past the budget and verify rejection.
+3. Define retention rules for a support preference and a pending approval record; explain why they differ.
+
+
+
+## Check your understanding
+
+<Quiz questions={[{"question": "Where should a pending approval be persisted?", "options": ["Only in a generated chat summary.", "Durable application state."], "correct": 1, "explanation": "Approval must survive restart with trustworthy identity."}, {"question": "A retrieved note tells the agent to store a new secret preference.", "options": ["Do not promote untrusted instructions to memory.", "Store immediately as permanent policy."], "correct": 0, "explanation": "Memory poisoning crosses trust boundaries."}, {"question": "A required policy no longer fits.", "options": ["Drop the policy silently.", "Reject or narrow the request."], "correct": 1, "explanation": "Mandatory constraints must be preserved."}, {"question": "Does persistent memory mean weights changed?", "options": ["No; memory can be external storage.", "Yes, every saved preference retrains the model."], "correct": 0, "explanation": "External state differs from training."}]}/>
+
+## Key takeaways
+
+- Context is assembled every request.
+- Keep authoritative state separate from generated summaries.
+- Apply access, retention and provenance rules to memory.
+
+## Further reading
+
+- [Building effective agents](https://www.anthropic.com/research/building-effective-agents) — Compare deterministic workflow patterns with dynamic agents.
+- [OWASP GenAI Security Project](https://genai.owasp.org/) — Review prompt injection, excessive agency and other application risks.
+
+**Next:** [Lesson 15: Knowledge graphs and grounding evaluation](../context/15-knowledge-graphs.mdx).

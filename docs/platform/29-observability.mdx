@@ -1,0 +1,100 @@
+---
+title: "29. Tracing, observability, reliability and cost"
+sidebar_label: "29. Tracing, observability, reliability and cost"
+description: "Trace a run across inference, retrieval, tool and approval steps."
+---
+import Quiz from '@site/src/components/Quiz';
+
+# 29. Tracing, observability, reliability and cost
+
+**Production design · approximately 30 minutes**
+
+**Prerequisites:** [Lesson 28: Development lifecycle and evaluation gates](../platform/28-evaluation-gates.mdx). **Outcome:** Trace a run across inference, retrieval, tool and approval steps.
+
+<small>Last updated: December 27, 2026 · [Report feedback or an issue](https://github.com/suryateja619/Ai-engineering-handbook/issues)</small>
+
+## Learning objectives
+
+- Trace a run across inference, retrieval, tool and approval steps.
+- Define task-level SLOs and failure categories.
+- Attribute usage, retries and latency without leaking sensitive data.
+
+## A run is a distributed trace
+
+A trace follows one request/run across services. Spans represent operations such as model inference, retrieval, MCP tool invocation, queue scheduling and approval. Propagate trace and correlation IDs through service boundaries; relate spans to run ID, version and attempt. Logs capture structured events, metrics summarize aggregate behavior, and traces show the causal timeline.
+
+For model calls, record model identifier, provider, outcome, reported usage and latency where allowed. For tool calls, include tool name, result status, timeout and authorization decision. Record safe IDs and redacted summaries rather than raw model prompts, credentials or customer documents by default. OpenTelemetry provides common instrumentation primitives; GenAI conventions evolve, so match the deployed instrumentation version.
+
+## Reliability and cost must be run-level
+
+An HTTP 200 from the model does not mean a task succeeded. Define task outcome, grounded-answer rate, policy denials, fallback rate, time to first response, end-to-end p95 and budget exhaustion. Approval wait time may be user-driven; track it separately from runtime latency. Parallel spans overlap, so adding all span durations can exceed wall time.
+
+Classify errors and retries by operation type. Attribute costs to tenant/run, including unsuccessful attempts where billed. Track input/output token usage and provider price categories, retrieval overhead and expensive tool calls separately. Use alerts for sustained deviations and inspect traces to diagnose root cause. Sample traces carefully; retain security-relevant audit independently when required.
+
+## How the pieces fit together
+
+```mermaid
+sequenceDiagram
+ participant G as Gateway
+ participant W as Worker
+ participant M as Model
+ participant T as Tool service
+ participant O as Telemetry
+ G->>W: Run with trace ID
+ W->>M: Inference span
+ M-->>W: Usage and proposal
+ W->>T: Authorized tool span
+ T-->>W: Result
+ W->>O: Correlated spans and safe metadata
+ W-->>G: Task outcome
+```
+
+## Engineering example
+
+This synthetic trace has overlapping spans. Calculate wall time from the run boundaries; summing elapsed durations would double-count parallel work. Costs are fictional.
+
+## Build exercise
+
+:::note Local, illustrative lab
+The Python example is runnable with Python 3 and the standard library. It uses fictional records and deterministic inputs, not measured model output. It makes no network calls and incurs no API charges.
+:::
+
+Run `python3 examples/lessons/lesson_29.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_29.py)). Read the code before running it. The assertions encode the expected behavior.
+
+```python title="lesson_29.py"
+from decimal import Decimal
+spans = [
+    {"name": "model", "start": 0, "end": 800, "cost": "0.005"},
+    {"name": "ticket", "start": 800, "end": 1100, "cost": "0.001"},
+    {"name": "policy", "start": 800, "end": 1300, "cost": "0.002"},
+]
+wall_ms = max(s["end"] for s in spans) - min(s["start"] for s in spans)
+sum_ms = sum(s["end"] - s["start"] for s in spans)
+cost = sum(Decimal(s["cost"]) for s in spans)
+print(wall_ms, sum_ms, cost)
+assert wall_ms == 1300 and sum_ms == 1600
+assert cost == Decimal("0.008")
+```
+
+1. Predict wall time and total span duration.
+2. Add a failed billed model attempt and attribute its cost to the same run.
+3. Propose a trace attribute allowlist and identify data that must never be logged.
+
+
+
+## Check your understanding
+
+<Quiz questions={[{"question": "Two tool spans run in parallel. Should their durations be summed for wall time?", "options": ["Yes, sums always equal elapsed time.", "No; elapsed run time uses the overall boundaries."], "correct": 1, "explanation": "Parallel work overlaps."}, {"question": "A model returns HTTP 200 but the task has no grounded answer.", "options": ["Record task-level failure or abstention.", "Record unconditional success."], "correct": 0, "explanation": "Transport success differs from task success."}, {"question": "Should observability capture raw bearer tokens?", "options": ["Yes, to simplify retries.", "No; redact secrets."], "correct": 1, "explanation": "Telemetry is another sensitive-data boundary."}, {"question": "What should cost metrics include?", "options": ["Reported billed usage across attempts plus known tool charges.", "Only the final successful model response."], "correct": 0, "explanation": "Retries may consume budget."}]}/>
+
+## Key takeaways
+
+- Follow causal traces with run IDs and versions.
+- Measure task outcomes and operational performance.
+- Account for overlapping work and protect telemetry.
+
+## Further reading
+
+- [OpenTelemetry documentation](https://opentelemetry.io/docs/) — Study tracing, metrics, context propagation and instrumentation.
+- [OpenTelemetry GenAI semantic conventions](https://opentelemetry.io/docs/specs/semconv/gen-ai/) — Inspect available conventions and check their stability for your runtime.
+
+**Next:** [Lesson 30: End-to-end reference architecture and capstone](../platform/30-capstone.mdx).

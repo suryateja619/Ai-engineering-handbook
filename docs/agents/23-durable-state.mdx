@@ -1,0 +1,102 @@
+---
+title: "23. Agent state, memory and durable execution"
+sidebar_label: "23. Agent state, memory and durable execution"
+description: "Describe a durable run state machine and checkpoints."
+---
+import Quiz from '@site/src/components/Quiz';
+
+# 23. Agent state, memory and durable execution
+
+**Intermediate · approximately 30 minutes**
+
+**Prerequisites:** [Lesson 22: Reasoning, planning and tool selection](../agents/22-planning.mdx). **Outcome:** Describe a durable run state machine and checkpoints.
+
+<small>Last updated: December 27, 2026 · [Report feedback or an issue](https://github.com/suryateja619/Ai-engineering-handbook/issues)</small>
+
+## Learning objectives
+
+- Describe a durable run state machine and checkpoints.
+- Handle retries without duplicating side effects.
+- Distinguish checkpoints, conversation and optional long-term memory.
+
+## Runs survive process failures
+
+An agent run can span many calls or wait hours for approval. Persist run ID, owner, goal, current state, step sequence, attempt count, tool result references, budget consumed and approval state. Use a database or durable workflow engine rather than process memory for important runs. Represent transitions explicitly: queued, running, waiting for approval, succeeded, failed, canceled.
+
+A checkpoint allows a worker to resume at a known point. The full conversation may be useful for model context, but it is not the authoritative state of completed actions. Store versions of prompts/tools/models with the run so recovery can respect compatibility.
+
+## Idempotency and uncertain outcomes
+
+If a worker sends a mutation and crashes before saving success, retrying can duplicate the side effect. Use a stable idempotency key per intended operation, scoped to the tenant and payload; the backend should atomically deduplicate or support reconciliation. A timeout does not prove the action failed. Query its status using the operation key before retrying.
+
+Exactly-once execution across a distributed system is not a default property. Design for at-least-once delivery with idempotent effects, transaction boundaries, leases/fencing for concurrent workers and durable outbox patterns when appropriate. Do not checkpoint uncommitted side effects as complete.
+
+## How the pieces fit together
+
+```mermaid
+stateDiagram-v2
+ [*] --> Queued
+ Queued --> Running
+ Running --> WaitingApproval
+ WaitingApproval --> Running: approved
+ WaitingApproval --> Canceled: denied
+ Running --> Succeeded
+ Running --> Failed
+ Running --> Queued: retry
+ Succeeded --> [*]
+ Failed --> [*]
+ Canceled --> [*]
+```
+
+## Engineering example
+
+The toy store simulates deduplication using a stable operation key; an in-memory dictionary cannot survive process restart and is NOT a production implementation.
+
+## Build exercise
+
+:::note Local, illustrative lab
+The Python example is runnable with Python 3 and the standard library. It uses fictional records and deterministic inputs, not measured model output. It makes no network calls and incurs no API charges.
+:::
+
+Run `python3 examples/lessons/lesson_23.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_23.py)). Read the code before running it. The assertions encode the expected behavior.
+
+```python title="lesson_23.py"
+store = {}
+effects = []
+def submit(key, body):
+    if key in store:
+        if store[key] != body:
+            raise ValueError("key reused with different payload")
+        return "already applied"
+    effects.append(body)
+    store[key] = body
+    return "applied"
+
+assert submit("A/run1/step3", "reply v1") == "applied"
+assert submit("A/run1/step3", "reply v1") == "already applied"
+assert len(effects) == 1
+print("One effect after retry")
+```
+
+1. Retry the same operation key and predict the effect count.
+2. Reuse the same key with changed payload; verify rejection.
+3. Explain how a durable transactional backend would handle a crash between effect and record.
+
+
+
+## Check your understanding
+
+<Quiz questions={[{"question": "A mutation timed out. Does that prove it never happened?", "options": ["Yes, always retry with a new ID.", "No; reconcile using a stable operation ID."], "correct": 1, "explanation": "Unknown outcomes can cause duplicate effects."}, {"question": "A process restarts during approval. Where is the waiting state?", "options": ["In durable persisted run state.", "Only in original model context."], "correct": 0, "explanation": "Checkpoints survive worker failure."}, {"question": "What if two workers pick up the same run?", "options": ["Assume both will never race.", "Use a lease or fencing and idempotent effects."], "correct": 1, "explanation": "Distributed concurrency needs explicit control."}, {"question": "Is the example dictionary durable?", "options": ["No, it is only a teaching fixture.", "Yes, normal dicts are crash-safe storage."], "correct": 0, "explanation": "A real backend needs persistent transactions."}]}/>
+
+## Key takeaways
+
+- Persist authoritative run state and versions.
+- Handle ambiguous outcomes with idempotency and reconciliation.
+- Use concurrency control, not optimistic assumptions.
+
+## Further reading
+
+- [Building effective agents](https://www.anthropic.com/research/building-effective-agents) — Compare deterministic workflow patterns with dynamic agents.
+- [AWS Builders Library: Making retries safe with idempotent APIs](https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/) — Study stable request IDs and retry behavior.
+
+**Next:** [Lesson 24: Multi-agent orchestration and agent-to-agent communication](../agents/24-multi-agent.mdx).

@@ -1,0 +1,91 @@
+---
+title: "11. Semantic similarity and vector search"
+sidebar_label: "11. Semantic similarity and vector search"
+description: "Explain semantic retrieval and compare it with lexical search."
+---
+import Quiz from '@site/src/components/Quiz';
+
+# 11. Semantic similarity and vector search
+
+**Applied · approximately 30 minutes**
+
+**Prerequisites:** [Lesson 10: Build and evaluate a small LLM application](../applications/10-application-lab.mdx). **Outcome:** Explain semantic retrieval and compare it with lexical search.
+
+<small>Last updated: December 27, 2026 · [Report feedback or an issue](https://github.com/suryateja619/Ai-engineering-handbook/issues)</small>
+
+## Learning objectives
+
+- Explain semantic retrieval and compare it with lexical search.
+- Use a top-k ranking and calculate recall at k.
+- Scope search to authorized records before model context assembly.
+
+## Search by meaning versus words
+
+Lexical search scores text using terms and their frequencies; exact identifiers and error codes often favor it. Vector search encodes queries and documents in a shared [embedding](../glossary.md#embedding) space and ranks similar vectors. Semantic retrieval can match “cannot sign in” to “authentication failures” without exact word overlap. Neither technique guarantees useful evidence for every query; a hybrid system combines both signals and can rerank candidates.
+
+A vector index stores vectors and metadata. Exact nearest-neighbor search compares every applicable vector; approximate nearest-neighbor (ANN) indexes trade recall, memory and build cost for speed. Tune the index using representative queries, not just benchmark claims.
+
+## Measure retrieval quality
+
+Top-k means returning up to k ranked candidates. Recall@k is the fraction of known relevant documents retrieved in the first k; precision@k is the fraction of returned slots that are relevant (define your denominator for shorter result lists). Larger k can improve recall at the cost of more irrelevant context. Rerank using a more expensive model or scoring function after retrieving a manageable candidate set.
+
+Apply tenant/document ACL constraints before results enter the model context. If filtering after an ANN candidate step, an authorized query may return too few candidates; examine your index's filtering semantics and test cross-tenant retrieval. Never use the similarity score to grant access.
+
+## How the pieces fit together
+
+```mermaid
+flowchart TD
+ A[Question and caller identity] --> B[Authorized candidate set]
+ B --> C[Lexical and vector ranking]
+ C --> D[Rerank candidates]
+ D --> E[Top-k results and source IDs]
+```
+
+## Engineering example
+
+A synthetic search result list is evaluated against known relevant policy IDs. The exercise computes retrieval quality and shows the effect of access filtering; real vector ranking is covered in Lesson 4.
+
+## Build exercise
+
+:::note Local, illustrative lab
+The Python example is runnable with Python 3 and the standard library. It uses fictional records and deterministic inputs, not measured model output. It makes no network calls and incurs no API charges.
+:::
+
+Run `python3 examples/lessons/lesson_11.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_11.py)). Read the code before running it. The assertions encode the expected behavior.
+
+```python title="lesson_11.py"
+ranked = [("P1", "A"), ("P2", "B"), ("P3", "A"), ("P4", "A")]
+relevant = {"P1", "P4"}
+tenant = "A"
+authorized = [doc for doc, owner in ranked if owner == tenant]
+k = 2
+hits = set(authorized[:k]) & relevant
+recall = len(hits) / len(relevant)
+precision = len(hits) / k
+print("Recall@2:", recall, "Precision@2:", precision)
+assert recall == precision == 0.5
+assert "P2" not in authorized
+```
+
+1. Predict recall and precision at k=2, then at k=3.
+2. Add a relevant record belonging to tenant B; ensure it is not returned for A.
+3. Choose a query that favors lexical search, such as an exact error code, and explain why.
+
+
+
+## Check your understanding
+
+<Quiz questions={[{"question": "A query contains exact case ID T-88. Which baseline is useful?", "options": ["Only embeddings, because words never matter.", "Lexical or exact lookup, possibly combined with vectors."], "correct": 1, "explanation": "Exact identifiers are a lexical strength."}, {"question": "Increasing k always improves precision?", "options": ["No; extra irrelevant results may lower precision.", "Yes, precision is monotonically increasing."], "correct": 0, "explanation": "Recall and precision describe distinct outcomes."}, {"question": "A high-similarity document belongs to another tenant.", "options": ["Include it because the score is high.", "Exclude it from model context."], "correct": 1, "explanation": "Relevance does not grant permission."}, {"question": "What does ANN trade off?", "options": ["Search speed and resource use versus exact-neighbor recall.", "Authorization versus correctness."], "correct": 0, "explanation": "ANN is an indexing optimization."}]}/>
+
+## Key takeaways
+
+- Use lexical, vector or hybrid retrieval based on query characteristics.
+- Evaluate retrieval using labeled relevant records.
+- Never allow similarity to override access policy.
+
+## Further reading
+
+- [Sentence Transformers semantic search](https://www.sbert.net/examples/sentence_transformer/applications/semantic-search/README.html) — Explore dense retrieval and exact similarity.
+- [OWASP GenAI Security Project](https://genai.owasp.org/) — Review prompt injection, excessive agency and other application risks.
+
+**Next:** [Lesson 12: Retrieval-augmented generation (RAG)](../context/12-rag.mdx).
