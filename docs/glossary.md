@@ -33,7 +33,7 @@ A system that uses a model to dynamically select actions toward a goal within de
 | Large language model (LLM) | A large neural model trained to model language and related patterns. |
 | Model | A learned or specified mathematical function that maps inputs to outputs. |
 | Training dataset | Examples used to fit a model; in supervised learning these include expected outputs (labels). |
-| Loss | A numerical measure of how far a model prediction is from the training objective. |
+| Loss | A numerical measure of how far model predictions are from the desired outputs; training typically tries to minimize it. |
 | Optimization | A method for selecting or updating parameters to improve a training objective, such as reducing loss. |
 | Training | Adjusting model parameters to optimize training objectives. |
 | Context | The information supplied to the model for the current computation. |

@@ -7,7 +7,7 @@ description: A thirty-lesson curriculum from LLM basics to production agentic pl
 
 Start as an AI beginner, leverage existing software engineering knowledge, and gradually build the skills to design and operate agentic systems. Each session is intended to take about 30 minutes. The pace is flexible; spend more time on concepts that need practice.
 
-**Current content:** Lesson 1 is published in the source handbook. The remaining 29 lessons are planned, not yet written.
+**Current content:** Lesson 1 is available. The remaining 29 lessons are planned, not yet written.
 
 ## Part I — LLM foundations
 
