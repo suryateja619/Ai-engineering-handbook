@@ -7,7 +7,7 @@ import Quiz from '@site/src/components/Quiz';
 
 # 9. Streaming, caching, latency and cost
 
-**Applied · approximately 30 minutes**
+**Applied · approximately 10 minutes, plus exercises**
 
 **Prerequisites:** [Lesson 8: Function calling and tool execution](../applications/08-function-calling.mdx). **Outcome:** Distinguish perceived latency from total completion time.
 
@@ -21,7 +21,7 @@ import Quiz from '@site/src/components/Quiz';
 
 ## Streaming is incremental delivery
 
-A non-streaming request returns a complete response; streaming sends chunks as generation progresses. Measure time to first token (TTFT), inter-token latency and end-to-end latency separately. The first event may carry metadata, not text, and streaming tool arguments can arrive fragmented. Accumulate until a complete validated call exists; never execute partial arguments.
+A non-streaming request returns a complete response; streaming sends chunks as generation progresses. Measure [time to first token (TTFT)](../glossary.md#other-terms), inter-token latency and end-to-end latency separately. The first event may carry metadata, not text, and streaming tool arguments can arrive fragmented. Accumulate until a complete validated call exists; never execute partial arguments.
 
 Support cancellation, timeouts and client disconnects. Partial text should be labeled incomplete on failure. Sensitive or high-stakes outputs may require buffering until validation before display. The server can continue generating after a client disconnect unless cancellation is propagated.
 
@@ -30,6 +30,31 @@ Support cancellation, timeouts and client disconnects. Partial text should be la
 An exact application response cache can avoid repeat calls for identical inputs. Include model version, prompt version, authorized tenant, evidence version and output settings in the cache key. Avoid sharing a private answer across tenants. Provider prompt caching is different: compatible prompt prefixes may receive cheaper or faster processing, but the model still generates a response. A KV cache is a model-runtime optimization. Verify provider semantics and pricing.
 
 Cost depends on reported input, cached input, output and other billable categories. Track tool charges, retries and retrieval separately. Use a request budget and terminate a multi-step run gracefully when exhausted.
+
+## What a stream looks like
+
+Chat-completions streams use server-sent events: lines of text beginning with `data:`, separated by blank lines.
+
+```text title="Illustrative event stream (selected fields)"
+data: {"choices":[{"delta":{"content":"T1 is"},"finish_reason":null}]}
+
+data: {"choices":[{"delta":{"content":" open."},"finish_reason":null}]}
+
+data: {"choices":[{"delta":{},"finish_reason":"stop"}]}
+
+data: {"choices":[],"usage":{"prompt_tokens":23,"completion_tokens":5,"total_tokens":28}}
+
+data: [DONE]
+```
+
+Append each `delta.content` to build the text. The usage event is sent only if the request sets `"stream_options": {"include_usage": true}`, and it has an empty `choices` list, so code that always reads `choices[0]` breaks on it. If the connection drops before the end, that usage event may never arrive.
+
+## Two discounts worth knowing
+
+Provider rules change, so treat these OpenAI figures (checked December 2026) as examples:
+
+- **Prompt caching** starts at 1,024 tokens on current models. Cached entries last at least 30 minutes by default. Writing to the cache costs 1.25 times the normal input rate and later reads are discounted, so it pays off only when a prefix is reused. Put stable content, such as policy and tool definitions, first.
+- **Batch processing** costs 50% less in exchange for a completion window of up to 24 hours. It suits offline evaluations, not a waiting user.
 
 ## How the pieces fit together
 
@@ -43,6 +68,8 @@ flowchart TD
  F --> G[Record usage and latency]
 ```
 
+*A cache hit skips the model. A miss streams chunks, which are assembled and validated before use.*
+
 ## Engineering example
 
 For a fictional provider, input costs $2 per million tokens and output $8 per million. The lab calculates one call and a retry using decimal arithmetic. These prices are illustrative, not real quotes.
@@ -53,9 +80,9 @@ For a fictional provider, input costs $2 per million tokens and output $8 per mi
 The Python example is runnable with Python 3 and the standard library. It uses fictional records and deterministic inputs, not measured model output. It makes no network calls and incurs no API charges.
 :::
 
-Run `python3 examples/lessons/lesson_09.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_09.py)). Read the code before running it. The assertions encode the expected behavior.
+Run `python3 examples/lessons/lesson_09.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_09.py)). Read the code before running it. The assertions encode the expected behavior, so if you change an input, update the matching assertion too.
 
-```python title="lesson_09.py"
+```python title="Python — estimate request cost (lesson_09.py)"
 from decimal import Decimal
 input_tokens, output_tokens = 1200, 300
 input_rate, output_rate = Decimal("2"), Decimal("8")
@@ -69,6 +96,7 @@ assert cost * 2 == Decimal("0.0096")
 1. Predict the cost of the single call and retry.
 2. Change output tokens to 900. What costs more and why?
 3. Design a cache key and explain why changing tenant or policy version should invalidate it.
+4. Optional: configure the endpoint from Lesson 1, then run `python3 examples/live_labs.py stream` ([source](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/live_labs.py)). It prints text as it arrives, then the time to first token, total time and usage. Paid endpoints may charge for each call.
 
 
 
@@ -84,8 +112,8 @@ assert cost * 2 == Decimal("0.0096")
 
 ## Further reading
 
-- [OpenAI chat completions reference](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create/) — One concrete provider contract; compare field names with your chosen API.
-- [Prompt caching guide](https://developers.openai.com/api/docs/guides/prompt-caching/) — Learn one provider’s prefix cache behavior and limitations.
-- [OpenTelemetry documentation](https://opentelemetry.io/docs/) — Study tracing, metrics, context propagation and instrumentation.
+- [Streaming guide](https://developers.openai.com/api/docs/guides/streaming-responses/) — Event types and handling in one provider’s API.
+- [Prompt caching guide](https://developers.openai.com/api/docs/guides/prompt-caching/) — Current minimums, lifetimes and pricing rules.
+- [Batch guide](https://developers.openai.com/api/docs/guides/batch/) — Limits and the completion window for offline work.
 
 **Next:** [Lesson 10: Build and evaluate a small LLM application](../applications/10-application-lab.mdx).

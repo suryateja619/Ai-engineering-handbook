@@ -7,7 +7,7 @@ import Quiz from '@site/src/components/Quiz';
 
 # 11. Semantic similarity and vector search
 
-**Applied · approximately 30 minutes**
+**Applied · approximately 10 minutes, plus exercises**
 
 **Prerequisites:** [Lesson 10: Build and evaluate a small LLM application](../applications/10-application-lab.mdx). **Outcome:** Explain semantic retrieval and compare it with lexical search.
 
@@ -31,6 +31,18 @@ Top-k means returning up to k ranked candidates. Recall@k is the fraction of kno
 
 Apply tenant/document ACL constraints before results enter the model context. If filtering after an ANN candidate step, an authorized query may return too few candidates; examine your index's filtering semantics and test cross-tenant retrieval. Never use the similarity score to grant access.
 
+## Turning similarity into a ranking
+
+Lesson 4 introduced **cosine similarity**: the dot product of two vectors divided by the product of their lengths. When vectors are normalized to length 1, cosine similarity and dot product give the same ranking, which is why many indexes store normalized vectors.
+
+Three names appear in most search systems:
+
+- **BM25** scores lexical matches. Rare terms count more, repeated terms count less each time, and long documents are adjusted for length.
+- **HNSW** is an ANN index that walks a layered graph of neighbors. It is fast with high recall, but uses more memory.
+- **IVF** is an ANN index that groups vectors into clusters and searches only the closest ones. It uses less memory, but a relevant item in an unsearched cluster is missed.
+
+BM25 and cosine scores use different scales, so do not add them directly. **Reciprocal rank fusion (RRF)** combines ranks instead: each list adds `1 / (c + rank)` to a document's score, where `c` is a constant, often 60. A document ranked 1st and 3rd scores 1/61 + 1/63 ≈ 0.032, beating one ranked 2nd in a single list at 1/62 ≈ 0.016.
+
 ## How the pieces fit together
 
 ```mermaid
@@ -41,9 +53,11 @@ flowchart TD
  D --> E[Top-k results and source IDs]
 ```
 
+*Access filtering happens before ranking, so unauthorized records never become candidates.*
+
 ## Engineering example
 
-A synthetic search result list is evaluated against known relevant policy IDs. The exercise computes retrieval quality and shows the effect of access filtering; Lesson 4 shows cosine ranking with toy vectors.
+A synthetic search result list is evaluated against known relevant policy IDs. The lab filters by tenant before ranking, then shows how filtering afterwards returns too few results; Lesson 4 shows cosine ranking with toy vectors.
 
 ## Build exercise
 
@@ -51,20 +65,30 @@ A synthetic search result list is evaluated against known relevant policy IDs. T
 The Python example is runnable with Python 3 and the standard library. It uses fictional records and deterministic inputs, not measured model output. It makes no network calls and incurs no API charges.
 :::
 
-Run `python3 examples/lessons/lesson_11.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_11.py)). Read the code before running it. The assertions encode the expected behavior.
+Run `python3 examples/lessons/lesson_11.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_11.py)). Read the code before running it. The assertions encode the expected behavior, so if you change an input, update the matching assertion too.
 
-```python title="lesson_11.py"
-ranked = [("P1", "A"), ("P2", "B"), ("P3", "A"), ("P4", "A")]
+```python title="Python — filter, rank and score results (lesson_11.py)"
+# (document, owning tenant, illustrative similarity score)
+index = [("P1", "A", .91), ("P2", "B", .88), ("P3", "A", .75), ("P4", "A", .60)]
 relevant = {"P1", "P4"}
-tenant = "A"
-authorized = [doc for doc, owner in ranked if owner == tenant]
-k = 2
-hits = set(authorized[:k]) & relevant
+tenant, k = "A", 2
+
+def top_k(rows):
+    return [row[0] for row in sorted(rows, key=lambda r: r[2], reverse=True)[:k]]
+
+# Pre-filter: restrict to authorized records, then rank.
+returned = top_k([row for row in index if row[1] == tenant])
+# Post-filter: rank everything, then drop other tenants. Safe, but it can come up short.
+owner = {doc: who for doc, who, _ in index}
+post_filtered = [doc for doc in top_k(index) if owner[doc] == tenant]
+
+hits = set(returned) & relevant
 recall = len(hits) / len(relevant)
-precision = len(hits) / k
+precision = len(hits) / len(returned)  # Denominator: results actually returned
+print("Pre-filter:", returned, "Post-filter:", post_filtered)
 print("Recall@2:", recall, "Precision@2:", precision)
+assert returned == ["P1", "P3"] and post_filtered == ["P1"]
 assert recall == precision == 0.5
-assert "P2" not in authorized
 ```
 
 1. Predict recall and precision at k=2, then at k=3.
@@ -85,7 +109,8 @@ assert "P2" not in authorized
 
 ## Further reading
 
-- [Sentence Transformers semantic search](https://www.sbert.net/examples/sentence_transformer/applications/semantic-search/README.html) — Explore dense retrieval and exact similarity.
-- [OWASP GenAI Security Project](https://genai.owasp.org/) — Review prompt injection, excessive agency and other application risks.
+- [HNSW paper](https://arxiv.org/abs/1603.09320) — The graph structure behind many vector indexes.
+- [Faiss index guide](https://github.com/facebookresearch/faiss/wiki/Faiss-indexes) — Compare flat, IVF and HNSW indexes.
+- [Reciprocal rank fusion](https://www.elastic.co/docs/reference/elasticsearch/rest-apis/reciprocal-rank-fusion) — The formula and its settings in a production search engine.
 
 **Next:** [Lesson 12: Retrieval-augmented generation (RAG)](../context/12-rag.mdx).

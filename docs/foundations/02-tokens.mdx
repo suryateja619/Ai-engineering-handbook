@@ -7,7 +7,7 @@ import Quiz from '@site/src/components/Quiz';
 
 # 2. Tokens, tokenization and context windows
 
-**Beginner · approximately 30 minutes**
+**Beginner · approximately 10 minutes, plus exercises**
 
 **Prerequisites:** [Lesson 1: Understanding AI and LLMs](../foundations/01-intro.mdx). **Outcome:** Explain how text fits into a model context budget.
 
@@ -46,6 +46,8 @@ flowchart TD
  E --> F[Decoded reply]
 ```
 
+*Text becomes token IDs, the model generates new IDs, and those are decoded back into text.*
+
 ## Engineering example
 
 Imagine a support assistant that has 30 ticket messages. Instead of passing every message, retain the current request, policy and a short relevant history. A budget check belongs in the request assembler before the API call.
@@ -56,9 +58,9 @@ Imagine a support assistant that has 30 ticket messages. Instead of passing ever
 The Python example is runnable with Python 3 and the standard library. It uses fictional records and deterministic inputs, not measured model output. It makes no network calls and incurs no API charges.
 :::
 
-Run `python3 examples/lessons/lesson_02.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_02.py)). Read the code before running it. The assertions encode the expected behavior.
+Run `python3 examples/lessons/lesson_02.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_02.py)). Read the code before running it. The assertions encode the expected behavior, so if you change an input, update the matching assertion too.
 
-```python title="lesson_02.py"
+```python title="Python — check a token budget (lesson_02.py)"
 capacity = 8000
 reserved_output = 1000
 margin = 200
@@ -89,7 +91,7 @@ print("Second request must be trimmed or rejected")
 
 ## Further reading
 
-- [Hugging Face LLM Course](https://huggingface.co/learn/llm-course/chapter1/1) — A deeper introduction to transformer-based language models.
-- [OpenAI chat completions reference](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create/) — One concrete provider contract; compare field names with your chosen API.
+- [Tokenizers, from the Hugging Face LLM Course](https://huggingface.co/learn/llm-course/chapter6/1) — How tokenizers are trained and why they split text differently.
+- [tiktoken](https://github.com/openai/tiktoken) — Count tokens locally for OpenAI models.
 
 **Next:** [Lesson 3: Transformers and attention](../foundations/03-transformers.mdx).

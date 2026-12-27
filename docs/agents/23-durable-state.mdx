@@ -7,7 +7,7 @@ import Quiz from '@site/src/components/Quiz';
 
 # 23. Agent state, memory and durable execution
 
-**Intermediate · approximately 30 minutes**
+**Intermediate · approximately 10 minutes, plus exercises**
 
 **Prerequisites:** [Lesson 22: Reasoning, planning and tool selection](../agents/22-planning.mdx). **Outcome:** Describe a durable run state machine and checkpoints.
 
@@ -27,9 +27,21 @@ A checkpoint allows a worker to resume at a known point. The full conversation m
 
 ## Idempotency and uncertain outcomes
 
-If a worker sends a mutation and crashes before saving success, retrying can duplicate the side effect. Use a stable idempotency key per intended operation, scoped to the tenant. Store the payload (or its digest) with the key and reject reuse with a different payload; the backend should atomically deduplicate or support reconciliation. A timeout does not prove the action failed. Query its status using the operation key before retrying.
+If a worker sends a mutation and crashes before saving success, retrying can duplicate the side effect. Use a stable [idempotency](../glossary.md#idempotency) key per intended operation, scoped to the tenant. Store the payload (or its digest) with the key and reject reuse with a different payload; the backend should atomically deduplicate or support reconciliation. A timeout does not prove the action failed. Query its status using the operation key before retrying.
 
 Exactly-once execution across a distributed system is not a default property. Design for at-least-once delivery with idempotent effects, transaction boundaries, leases/fencing for concurrent workers and durable outbox patterns when appropriate. Do not checkpoint uncommitted side effects as complete.
+
+## Three kinds of “memory”
+
+These are often confused because all three may live in the same database:
+
+| Record | Answers | If it is lost |
+|---|---|---|
+| Checkpoint | Which steps of this run finished? | The run cannot resume safely |
+| Conversation | What was said? | The model loses context, but completed work is still recorded |
+| Long-term memory | What should later runs know? | Personalization suffers |
+
+Resume from the checkpoint, not the conversation. A transcript may say “I'll send the reply now” when the send never happened. Long-term memory outlives the run, so it needs its own retention and deletion rules (Lesson 14).
 
 ## How the pieces fit together
 
@@ -48,6 +60,8 @@ stateDiagram-v2
  Canceled --> [*]
 ```
 
+*A run moves between explicit states. A retry returns it to the queue, and a denied approval cancels it.*
+
 ## Engineering example
 
 The toy store simulates deduplication using a stable operation key; an in-memory dictionary cannot survive process restart and is NOT a production implementation.
@@ -58,9 +72,9 @@ The toy store simulates deduplication using a stable operation key; an in-memory
 The Python example is runnable with Python 3 and the standard library. It uses fictional records and deterministic inputs, not measured model output. It makes no network calls and incurs no API charges.
 :::
 
-Run `python3 examples/lessons/lesson_23.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_23.py)). Read the code before running it. The assertions encode the expected behavior.
+Run `python3 examples/lessons/lesson_23.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_23.py)). Read the code before running it. The assertions encode the expected behavior, so if you change an input, update the matching assertion too.
 
-```python title="lesson_23.py"
+```python title="Python — deduplicate a retried write (lesson_23.py)"
 store = {}
 effects = []
 def submit(key, body):
@@ -96,7 +110,7 @@ print("One effect after retry")
 
 ## Further reading
 
-- [Building effective agents](https://www.anthropic.com/research/building-effective-agents) — Compare deterministic workflow patterns with dynamic agents.
-- [AWS Builders Library: Making retries safe with idempotent APIs](https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/) — Study stable request IDs and retry behavior.
+- [Making retries safe with idempotent APIs](https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/) — Stable request IDs and retry behavior.
+- [Temporal workflows](https://docs.temporal.io/workflows) — How one durable execution engine recovers a run.
 
 **Next:** [Lesson 24: Multi-agent orchestration and agent-to-agent communication](../agents/24-multi-agent.mdx).

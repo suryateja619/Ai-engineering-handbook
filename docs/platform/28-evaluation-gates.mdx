@@ -7,7 +7,7 @@ import Quiz from '@site/src/components/Quiz';
 
 # 28. Development lifecycle and evaluation gates
 
-**Production design · approximately 30 minutes**
+**Production design · approximately 10 minutes, plus exercises**
 
 **Prerequisites:** [Lesson 27: Agent identity, access and governance](../platform/27-identity-governance.mdx). **Outcome:** Design AI application development and release stages.
 
@@ -27,9 +27,17 @@ Use conventional unit, contract and integration tests for deterministic code. Ad
 
 ## Gates and continuous improvement
 
-A gate compares candidate results to explicit thresholds: task success, grounding, policy violations, p95 latency and per-run cost. Security policy violations can be a hard veto even if aggregate accuracy improves. Use sufficient cases to support the decision; small samples are noisy. Review qualitative failures and avoid assuming one model-graded score is ground truth.
+A [gate](../glossary.md#evaluation-gate) compares candidate results to explicit thresholds: task success, grounding, policy violations, p95 latency and per-run cost. Security policy violations can be a hard veto even if aggregate accuracy improves. Use sufficient cases to support the decision; small samples are noisy. Review qualitative failures and avoid assuming one model-graded score is ground truth.
 
 Promote the same tested bundle through environments. A canary release limits exposure while collecting real outcomes; define rollback triggers and emergency stops before deploying. Monitor model drift, provider changes and index freshness. Feed sanitized failures back into the evaluation set, keeping training/examples distinct from held-out tests.
+
+## Trusting the evaluation itself
+
+**Calibrate a model judge.** Have people label a sample, run the judge on the same sample, and compare. Raw agreement misleads when classes are uneven: if 95% of answers are good, a judge that always says “good” agrees 95% of the time and catches nothing. Look at how many bad answers it catches and how many good ones it wrongly rejects. Judges can also favor longer answers or whichever is shown first, so randomize the order. Recalibrate when the judge model or its prompt changes.
+
+**Compare slices, with counts.** Report each group, such as language, ticket type or tenant size, together with its number of cases. A drop from 9/10 to 8/10 is one case; a drop from 900/1,000 to 800/1,000 is a real problem.
+
+**Treat flaky cases as information.** Model output varies, so run important cases several times and gate on the pass rate. Do not rerun until it passes: a case that passes 7 times in 10 fails for 30% of users. For a safety rule, one confirmed violation should block the release.
 
 ## How the pieces fit together
 
@@ -46,6 +54,8 @@ flowchart TD
  H -->|Regression| J[Rollback]
 ```
 
+*A change must pass tests, evaluations and gates before a limited canary, which can still be rolled back.*
+
 ## Engineering example
 
 The fixture checks candidate scores against fictional gates. These thresholds are examples, not recommended universal production SLOs.
@@ -56,9 +66,9 @@ The fixture checks candidate scores against fictional gates. These thresholds ar
 The Python example is runnable with Python 3 and the standard library. It uses fictional records and deterministic inputs, not measured model output. It makes no network calls and incurs no API charges.
 :::
 
-Run `python3 examples/lessons/lesson_28.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_28.py)). Read the code before running it. The assertions encode the expected behavior.
+Run `python3 examples/lessons/lesson_28.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_28.py)). Read the code before running it. The assertions encode the expected behavior, so if you change an input, update the matching assertion too.
 
-```python title="lesson_28.py"
+```python title="Python — release gate (lesson_28.py)"
 def gate(metrics):
     return (metrics["success"] >= 0.90
             and metrics["violations"] == 0
@@ -90,8 +100,7 @@ print("Safety veto blocks an otherwise passing candidate")
 
 ## Further reading
 
-- [Evaluation best practices](https://developers.openai.com/api/docs/guides/evaluation-best-practices/) — Choose representative cases and scoring criteria.
-- [OWASP GenAI Security Project](https://genai.owasp.org/) — Review prompt injection, excessive agency and other application risks.
-- [OpenTelemetry documentation](https://opentelemetry.io/docs/) — Study tracing, metrics, context propagation and instrumentation.
+- [Judging LLM-as-a-judge](https://arxiv.org/abs/2306.05685) — Measured agreement and known biases of model judges.
+- [Evaluation best practices](https://developers.openai.com/api/docs/guides/evaluation-best-practices/) — Choosing cases and scoring criteria.
 
 **Next:** [Lesson 29: Tracing, observability, reliability and cost](../platform/29-observability.mdx).

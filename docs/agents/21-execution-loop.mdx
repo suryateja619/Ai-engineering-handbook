@@ -7,7 +7,7 @@ import Quiz from '@site/src/components/Quiz';
 
 # 21. Workflows versus agents and the execution loop
 
-**Intermediate · approximately 30 minutes**
+**Intermediate · approximately 10 minutes, plus exercises**
 
 **Prerequisites:** [Lesson 20: Build and inspect a minimal MCP server](../mcp/20-mcp-server-lab.mdx). **Outcome:** Distinguish developer-defined workflows from dynamic model-directed agents.
 
@@ -45,9 +45,11 @@ flowchart TD
  G -->|Yes| H[Final result]
 ```
 
+*The loop repeats until the goal is met or a policy or budget check stops it.*
+
 ## Engineering example
 
-The fictional assistant chooses a ticket read, then returns a final answer. A fixed sequence of proposed actions simulates a model so the control loop can be tested without API calls.
+The fictional assistant chooses a ticket read, then returns a final answer. A fixed sequence of proposed actions simulates a model so the control loop can be tested without API calls. If the proposals stop before `finish`, the run is reported as incomplete, not successful.
 
 ## Build exercise
 
@@ -55,25 +57,31 @@ The fictional assistant chooses a ticket read, then returns a final answer. A fi
 The Python example is runnable with Python 3 and the standard library. It uses fictional records and deterministic inputs, not measured model output. It makes no network calls and incurs no API charges.
 :::
 
-Run `python3 examples/lessons/lesson_21.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_21.py)). Read the code before running it. The assertions encode the expected behavior.
+Run `python3 examples/lessons/lesson_21.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_21.py)). Read the code before running it. The assertions encode the expected behavior, so if you change an input, update the matching assertion too.
 
-```python title="lesson_21.py"
-proposals = iter(["read_ticket", "finish"])
-observations = []
-for step in range(3):
-    action = next(proposals, "finish")
-    if action == "finish":
-        print("Completed with observations:", observations)
-        break
-    if action != "read_ticket":
-        raise PermissionError("unknown action")
-    observations.append("T1 open")
-else:
-    raise RuntimeError("step budget exhausted")
-assert observations == ["T1 open"]
+```python title="Python — bounded agent loop (lesson_21.py)"
+def run(proposals, max_steps=3):
+    proposals, observations = iter(proposals), []
+    for _ in range(max_steps):
+        action = next(proposals, None)
+        if action is None:
+            return "incomplete: no proposal", observations
+        if action == "finish":
+            return "completed", observations
+        if action != "read_ticket":
+            raise PermissionError("unknown action")
+        observations.append("T1 open")
+    return "incomplete: step budget exhausted", observations
+
+assert run(["read_ticket", "finish"]) == ("completed", ["T1 open"])
+# The proposer going silent is not success.
+assert run(["read_ticket"]) == ("incomplete: no proposal", ["T1 open"])
+assert run(["read_ticket"] * 4)[0] == "incomplete: step budget exhausted"
+print(run(["read_ticket", "finish"]))
+print(run(["read_ticket"]))
 ```
 
-1. Set `proposals = iter(["read_ticket"] * 3)` and verify the step budget stops the run with a `RuntimeError`.
+1. Predict the result of `run(["read_ticket", "read_ticket", "finish"])`, then of the same call with `max_steps=2`.
 2. Add an unrecognized mutation action and verify it is rejected.
 3. Identify a fixed workflow that would solve this task more simply.
 
@@ -91,7 +99,7 @@ assert observations == ["T1 open"]
 
 ## Further reading
 
-- [Building effective agents](https://www.anthropic.com/research/building-effective-agents) — Compare deterministic workflow patterns with dynamic agents.
-- [OWASP GenAI Security Project](https://genai.owasp.org/) — Review prompt injection, excessive agency and other application risks.
+- [Building effective agents](https://www.anthropic.com/research/building-effective-agents) — Compare fixed workflows with dynamic agents.
+- [ReAct paper](https://arxiv.org/abs/2210.03629) — An early form of the reason, act and observe loop.
 
 **Next:** [Lesson 22: Reasoning, planning and tool selection](../agents/22-planning.mdx).

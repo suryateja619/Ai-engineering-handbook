@@ -7,7 +7,7 @@ import Quiz from '@site/src/components/Quiz';
 
 # 15. Knowledge graphs and grounding evaluation
 
-**Applied · approximately 30 minutes**
+**Applied · approximately 10 minutes, plus exercises**
 
 **Prerequisites:** [Lesson 14: Context engineering and memory](../context/14-context-memory.mdx). **Outcome:** Represent entities and relationships as a graph.
 
@@ -31,6 +31,20 @@ Graph traversal can identify a specific service, then retrieve its current runbo
 
 For a graph with access-restricted nodes or edges, authorize every traversed edge and returned fact; masking just the final result may leak a private relationship. Limit traversal depth and result size to avoid runaway queries.
 
+## Evaluating grounding
+
+[Grounding](../glossary.md#grounding) evaluation asks whether each claim is supported, not whether the answer sounds right. Split the answer into claims and label each against the retrieved evidence: **supported**, **contradicted** or **not found**.
+
+Suppose the answer is “T1 concerns Atlas, which depends on Auth, owned by the Payments team.” The graph supports the first two claims and contradicts the third, so claim support is 2 of 3. An average hides which claim failed, so also record the failing edge.
+
+Measure three things separately:
+
+- **Path accuracy:** did traversal follow the correct edges?
+- **Claim support:** what fraction of claims does the evidence support?
+- **Correct abstention:** when an edge is missing, did the system say so?
+
+A right answer reached by the wrong path is still a failure. It will break as soon as the data changes.
+
 ## How the pieces fit together
 
 ```mermaid
@@ -40,6 +54,8 @@ flowchart LR
  S -->|owned by| O[Identity team]
  S -->|documented in| R[Runbook]
 ```
+
+*Following labeled edges from ticket T1 leads to the owning team and the runbook.*
 
 ## Engineering example
 
@@ -51,9 +67,9 @@ The miniature graph is a dictionary of typed edges. The deterministic path shows
 The Python example is runnable with Python 3 and the standard library. It uses fictional records and deterministic inputs, not measured model output. It makes no network calls and incurs no API charges.
 :::
 
-Run `python3 examples/lessons/lesson_15.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_15.py)). Read the code before running it. The assertions encode the expected behavior.
+Run `python3 examples/lessons/lesson_15.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_15.py)). Read the code before running it. The assertions encode the expected behavior, so if you change an input, update the matching assertion too.
 
-```python title="lesson_15.py"
+```python title="Python — traverse a small graph (lesson_15.py)"
 edges = {
     ("T1", "concerns"): "Atlas",
     ("Atlas", "depends_on"): "Auth",
@@ -91,7 +107,7 @@ assert owner("T2") is None
 
 ## Further reading
 
-- [W3C RDF primer](https://www.w3.org/TR/rdf11-primer/) — A standards-based introduction to graph statements.
-- [OWASP GenAI Security Project](https://genai.owasp.org/) — Review prompt injection, excessive agency and other application risks.
+- [GraphRAG paper](https://arxiv.org/abs/2404.16130) — Building and querying a graph extracted from text.
+- [Ragas paper](https://arxiv.org/abs/2309.15217) — Methods for measuring claim support.
 
 **Next:** [Lesson 16: Why MCP exists and where it fits](../mcp/16-why-mcp.mdx).

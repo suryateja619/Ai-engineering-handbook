@@ -7,7 +7,7 @@ import Quiz from '@site/src/components/Quiz';
 
 # 16. Why MCP exists and where it fits
 
-**Applied · approximately 30 minutes**
+**Applied · approximately 10 minutes, plus exercises**
 
 **Prerequisites:** [Lesson 15: Knowledge graphs and grounding evaluation](../context/15-knowledge-graphs.mdx). **Outcome:** Explain what MCP standardizes and what it does not.
 
@@ -43,6 +43,8 @@ flowchart TD
  F --> G[Document service]
 ```
 
+*One host reaches two services through MCP servers that wrap them.*
+
 ## Engineering example
 
 Two fictional hosts both want a ticket-status capability. An adapter-based lab compares the number of integrations, not actual engineering cost or the MCP wire protocol.
@@ -53,9 +55,9 @@ Two fictional hosts both want a ticket-status capability. An adapter-based lab c
 The Python example is runnable with Python 3 and the standard library. It uses fictional records and deterministic inputs, not measured model output. It makes no network calls and incurs no API charges.
 :::
 
-Run `python3 examples/lessons/lesson_16.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_16.py)). Read the code before running it. The assertions encode the expected behavior.
+Run `python3 examples/lessons/lesson_16.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_16.py)). Read the code before running it. The assertions encode the expected behavior, so if you change an input, update the matching assertion too.
 
-```python title="lesson_16.py"
+```python title="Python — count integrations (lesson_16.py)"
 hosts = ["desktop", "support_agent", "cli"]
 services = ["tickets", "policy"]
 direct_adapters = len(hosts) * len(services)
@@ -85,8 +87,8 @@ assert server_adapters + host_clients == 5
 
 ## Further reading
 
-- [MCP architecture](https://modelcontextprotocol.io/docs/2026-07-28/learn/architecture) — Understand the current protocol layers and roles.
-- [Official MCP Go SDK](https://go.sdk.modelcontextprotocol.io/) — Explore the same concepts in Go.
-- [Official MCP Python SDK](https://py.sdk.modelcontextprotocol.io/) — Use the SDK documentation for installation, version compatibility and client/server integration.
+- [Introduction to MCP](https://modelcontextprotocol.io/docs/2026-07-28/getting-started/intro) — The official overview and use cases.
+- [MCP architecture](https://modelcontextprotocol.io/docs/2026-07-28/learn/architecture) — Layers, roles and an example exchange.
+- [Official MCP Go SDK](https://go.sdk.modelcontextprotocol.io/) — Build the same servers and clients in Go.
 
 **Next:** [Lesson 17: Hosts, clients and servers](../mcp/17-hosts-clients-servers.mdx).

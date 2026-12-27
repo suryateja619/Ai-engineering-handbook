@@ -7,7 +7,7 @@ import Quiz from '@site/src/components/Quiz';
 
 # 22. Reasoning, planning and tool selection
 
-**Intermediate · approximately 30 minutes**
+**Intermediate · approximately 10 minutes, plus exercises**
 
 **Prerequisites:** [Lesson 21: Workflows versus agents and the execution loop](../agents/21-execution-loop.mdx). **Outcome:** Separate a proposed plan from verified execution state.
 
@@ -21,7 +21,7 @@ import Quiz from '@site/src/components/Quiz';
 
 ## Planning is proposed future work
 
-An agent may convert a goal into proposed steps such as read the ticket, locate policy, draft a reply. It can use tool results to revise the plan. A plan is not evidence the steps ran; record completed actions independently. Models can provide concise summaries of their action choices or explicit plans, but private internal reasoning is not a reliable audit interface. Verify observable actions, tool results and outcome instead.
+An [agent](../glossary.md#agent) may convert a goal into proposed steps such as read the ticket, locate policy, draft a reply. It can use tool results to revise the plan. A plan is not evidence the steps ran; record completed actions independently. Models can provide concise summaries of their action choices or explicit plans, but private internal reasoning is not a reliable audit interface. Verify observable actions, tool results and outcome instead.
 
 Select tools from a limited, relevant set with clear descriptions and schemas. Too many similar tools create confusion and context cost. Require structured arguments and enforce dependencies: drafting a policy-based response should require an authorized policy lookup before the draft is considered grounded.
 
@@ -30,6 +30,25 @@ Select tools from a limited, relevant set with clear descriptions and schemas. T
 A proposed plan can contain unknown actions, cycles, missing prerequisites or unsafe mutations. Validate it against a graph of allowed operations and their preconditions. If evidence conflicts or a step fails, replan within remaining budgets or route to a human. A model's confident explanation cannot bypass the gate.
 
 Compare simple planning patterns: fixed branching for predictable tasks, model routing for selecting among known sub-workflows, and dynamic loops for less predictable goals. Measure completion, unsafe proposals, redundant calls and budget consumption.
+
+## Make the plan a data structure
+
+A plan the application can check is structured output, not a paragraph. Ask for something like this and validate it with the techniques from Lesson 7:
+
+```json title="JSON — illustrative proposed plan"
+{
+  "goal": "draft",
+  "steps": [
+    {"id": 1, "tool": "read_ticket", "arguments": {"ticket_id": "T1"}, "depends_on": []},
+    {"id": 2, "tool": "lookup_policy", "arguments": {"topic": "outage"}, "depends_on": [1]},
+    {"id": 3, "tool": "draft", "arguments": {}, "depends_on": [1, 2]}
+  ]
+}
+```
+
+Take the required dependencies from your own table, never from the model's `depends_on`. Otherwise a plan can skip a check simply by not mentioning it.
+
+An ordered list cannot satisfy a cycle: if A needs B and B needs A, whichever comes first fails its prerequisite check. If you run steps in parallel from a graph instead, detect cycles explicitly with a topological sort.
 
 ## How the pieces fit together
 
@@ -43,6 +62,8 @@ flowchart TD
  F --> B
 ```
 
+*A plan is checked before any step runs, and each observation can change the next plan.*
+
 ## Engineering example
 
 The support assistant may draft only after a policy lookup. This validator checks a proposed order; the runtime still needs to check actual execution and authorization.
@@ -53,27 +74,30 @@ The support assistant may draft only after a policy lookup. This validator check
 The Python example is runnable with Python 3 and the standard library. It uses fictional records and deterministic inputs, not measured model output. It makes no network calls and incurs no API charges.
 :::
 
-Run `python3 examples/lessons/lesson_22.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_22.py)). Read the code before running it. The assertions encode the expected behavior.
+Run `python3 examples/lessons/lesson_22.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_22.py)). Read the code before running it. The assertions encode the expected behavior, so if you change an input, update the matching assertion too.
 
-```python title="lesson_22.py"
+```python title="Python — validate a plan (lesson_22.py)"
 prereqs = {"read_ticket": set(), "lookup_policy": {"read_ticket"},
            "draft": {"lookup_policy"}}
-def valid(plan):
+
+def valid(plan, goal):
     seen = set()
     for step in plan:
+        # A repeated step, or one placed before its prerequisite, is rejected.
         if step not in prereqs or step in seen or not prereqs[step] <= seen:
             return False
         seen.add(step)
-    return "draft" in seen
+    return goal in seen
 
-assert valid(["read_ticket", "lookup_policy", "draft"])
-assert not valid(["draft", "read_ticket"])
-assert not valid(["read_ticket", "delete_ticket", "draft"])
+assert valid(["read_ticket", "lookup_policy", "draft"], goal="draft")
+assert not valid(["draft", "read_ticket"], goal="draft")
+assert not valid(["read_ticket", "delete_ticket", "draft"], goal="draft")
+assert not valid(["read_ticket", "lookup_policy"], goal="draft")
 print("Plan dependencies verified")
 ```
 
-1. Predict which of the three plans is accepted.
-2. Add a step for human approval after drafting; prevent it from appearing before the draft.
+1. Predict which of the four plans is accepted.
+2. Add a `submit` step that requires an `approve` step after the draft. Validate with `goal="submit"` and confirm that a plan without approval is rejected.
 3. Describe how to recover when lookup_policy fails during execution despite a valid plan.
 
 
@@ -90,7 +114,7 @@ print("Plan dependencies verified")
 
 ## Further reading
 
-- [Building effective agents](https://www.anthropic.com/research/building-effective-agents) — Compare deterministic workflow patterns with dynamic agents.
-- [OWASP GenAI Security Project](https://genai.owasp.org/) — Review prompt injection, excessive agency and other application risks.
+- [Writing tools for agents](https://www.anthropic.com/engineering/writing-tools-for-agents) — Tool design that makes selection easier.
+- [ReAct paper](https://arxiv.org/abs/2210.03629) — Interleaving planning with observations.
 
 **Next:** [Lesson 23: Agent state, memory and durable execution](../agents/23-durable-state.mdx).

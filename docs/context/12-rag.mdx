@@ -7,7 +7,7 @@ import Quiz from '@site/src/components/Quiz';
 
 # 12. Retrieval-augmented generation (RAG)
 
-**Applied · approximately 30 minutes**
+**Applied · approximately 10 minutes, plus exercises**
 
 **Prerequisites:** [Lesson 11: Semantic similarity and vector search](../context/11-vector-search.mdx). **Outcome:** Trace a RAG request from query to grounded answer.
 
@@ -44,9 +44,11 @@ flowchart TD
  G --> H[Answer or abstain]
 ```
 
+*Documents are indexed ahead of time. Each question retrieves authorized evidence, and the answer is checked against it.*
+
 ## Engineering example
 
-A support user asks how long returns are allowed. The exact-match fixture can answer only if the authoritative source is present. It intentionally omits the model to demonstrate the retrieval/grounding boundary.
+A support user asks how long returns are allowed. Three fixtures stand in for model drafts: one supported, one citing a source that was never retrieved, and one whose claim contradicts its source. Only the first is accepted.
 
 ## Build exercise
 
@@ -54,21 +56,34 @@ A support user asks how long returns are allowed. The exact-match fixture can an
 The Python example is runnable with Python 3 and the standard library. It uses fictional records and deterministic inputs, not measured model output. It makes no network calls and incurs no API charges.
 :::
 
-Run `python3 examples/lessons/lesson_12.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_12.py)). Read the code before running it. The assertions encode the expected behavior.
+Run `python3 examples/lessons/lesson_12.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_12.py)). Read the code before running it. The assertions encode the expected behavior, so if you change an input, update the matching assertion too.
 
-```python title="lesson_12.py"
+```python title="Python — validate a cited answer (lesson_12.py)"
 documents = {"p2": {"topic": "returns", "days": 14, "tenant": "A"}}
-def answer(question, tenant):
-    evidence = {k: v for k, v in documents.items()
-                if v["tenant"] == tenant and v["topic"] in question.lower()}
-    if not evidence:
-        return {"answer": "Not enough evidence", "sources": []}
-    key, doc = next(iter(evidence.items()))
-    return {"answer": f"{doc['days']} days", "sources": [key]}
 
-assert answer("returns policy", "A") == {"answer": "14 days", "sources": ["p2"]}
-assert answer("returns policy", "B")["sources"] == []
-print(answer("returns policy", "A"))
+def retrieve(question, tenant):
+    return {k: v for k, v in documents.items()
+            if v["tenant"] == tenant and v["topic"] in question.lower()}
+
+def validate(draft, evidence):
+    """Accept a draft only if its source was retrieved and supports the claim."""
+    source = evidence.get(draft["source"])
+    if source is None or source["days"] != draft["days"]:
+        return {"answer": "Not enough evidence", "sources": []}
+    return {"answer": f"{draft['days']} days", "sources": [draft["source"]]}
+
+evidence = retrieve("returns policy", "A")
+# Fixtures standing in for three possible model drafts.
+supported = {"days": 14, "source": "p2"}
+invented_source = {"days": 14, "source": "p9"}
+wrong_claim = {"days": 30, "source": "p2"}
+
+assert validate(supported, evidence) == {"answer": "14 days", "sources": ["p2"]}
+assert validate(invented_source, evidence)["sources"] == []
+assert validate(wrong_claim, evidence)["sources"] == []
+# Tenant B cannot retrieve p2, so even a correct draft is rejected.
+assert validate(supported, retrieve("returns policy", "B"))["sources"] == []
+print(validate(supported, evidence))
 ```
 
 1. Remove the policy record and predict the response.
@@ -89,7 +104,7 @@ print(answer("returns policy", "A"))
 
 ## Further reading
 
-- [Retrieval-augmented generation paper](https://arxiv.org/abs/2005.11401) — Historical research background; production architectures can differ.
-- [OWASP GenAI Security Project](https://genai.owasp.org/) — Review prompt injection, excessive agency and other application risks.
+- [Retrieval-augmented generation paper](https://arxiv.org/abs/2005.11401) — The original research; production systems often differ.
+- [Ragas paper](https://arxiv.org/abs/2309.15217) — Score retrieval and faithfulness separately.
 
 **Next:** [Lesson 13: Chunking, indexing and retrieval quality](../context/13-chunking.mdx).

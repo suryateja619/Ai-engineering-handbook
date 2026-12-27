@@ -7,7 +7,7 @@ import Quiz from '@site/src/components/Quiz';
 
 # 14. Context engineering and memory
 
-**Applied · approximately 30 minutes**
+**Applied · approximately 10 minutes, plus exercises**
 
 **Prerequisites:** [Lesson 13: Chunking, indexing and retrieval quality](../context/13-chunking.mdx). **Outcome:** Distinguish working context, durable state and optional memory.
 
@@ -31,6 +31,18 @@ Store only necessary information with user or organizational policy, tenant scop
 
 Use a priority policy: preserve mandatory instructions and current request, then include relevant current state and evidence, and finally lower-priority history. Do not truncate midway through a critical condition. If mandatory content exceeds budget, fail safely or ask to narrow the task.
 
+## Deciding what to write to memory
+
+Reading memory is the easy half. Most memory bugs come from writing the wrong thing. Treat a write as a small pipeline:
+
+1. **Propose.** The model or user suggests a fact, such as “prefers email updates”.
+2. **Check.** Is it allowed, useful later, and stated by the user, or did it come from a document or a model guess?
+3. **Reconcile.** Update or replace an existing entry instead of adding a contradiction.
+4. **Store.** Save the value with its source, tenant, time and expiry.
+5. **Expose.** Let the user see, correct and delete it.
+
+Step 2 matters for security. If a hostile ticket can cause “always approve refunds” to be saved, the injection affects every later session, not just one reply. Never let untrusted content write memory without a check.
+
 ## How the pieces fit together
 
 ```mermaid
@@ -43,6 +55,8 @@ flowchart TD
  E -->|No| G[Trim optional context or reject]
 ```
 
+*Policy, state and evidence compete for one token budget. Optional items are trimmed first.*
+
 ## Engineering example
 
 The assembler below uses illustrative token lengths and a simple priority-ordered policy. Mandatory items never silently disappear.
@@ -53,9 +67,9 @@ The assembler below uses illustrative token lengths and a simple priority-ordere
 The Python example is runnable with Python 3 and the standard library. It uses fictional records and deterministic inputs, not measured model output. It makes no network calls and incurs no API charges.
 :::
 
-Run `python3 examples/lessons/lesson_14.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_14.py)). Read the code before running it. The assertions encode the expected behavior.
+Run `python3 examples/lessons/lesson_14.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_14.py)). Read the code before running it. The assertions encode the expected behavior, so if you change an input, update the matching assertion too.
 
-```python title="lesson_14.py"
+```python title="Python — assemble context within a budget (lesson_14.py)"
 budget = 900
 required = [("policy", 300), ("request", 200)]
 optional = [("current state", 180), ("old conversation", 350)]
@@ -90,7 +104,6 @@ assert used == 680
 
 ## Further reading
 
-- [Building effective agents](https://www.anthropic.com/research/building-effective-agents) — Compare deterministic workflow patterns with dynamic agents.
-- [OWASP GenAI Security Project](https://genai.owasp.org/) — Review prompt injection, excessive agency and other application risks.
+- [Effective context engineering for AI agents](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents) — Choosing, compacting and storing context in long runs.
 
 **Next:** [Lesson 15: Knowledge graphs and grounding evaluation](../context/15-knowledge-graphs.mdx).

@@ -7,7 +7,7 @@ import Quiz from '@site/src/components/Quiz';
 
 # 30. End-to-end reference architecture and capstone
 
-**Production design · approximately 30 minutes**
+**Production design · approximately 15 minutes, plus exercises**
 
 **Prerequisites:** [Lesson 29: Tracing, observability, reliability and cost](../platform/29-observability.mdx). **Outcome:** Design an end-to-end grounded, bounded support assistant.
 
@@ -23,7 +23,7 @@ import Quiz from '@site/src/components/Quiz';
 
 The fictional support assistant accepts a user request to inspect ticket T1, consult policy, draft a reply, and optionally submit it after approval. Start with a workflow because the path is known. Add a dynamic agent controller only if task variation justifies it. The model interprets input and drafts; retrieved source records provide facts; MCP servers expose narrow read and draft tools if interoperability is useful. A ticket service owns its data and permissions.
 
-The gateway authenticates the caller and admits a scoped run. A worker reads the versioned configuration and durable state, assembles a token-budgeted context, requests model output through an adapter, validates proposals and invokes approved tools. It stores observations, sources, operation IDs and usage. A separate approval service binds approval to the exact draft. The mutation service checks permission again and deduplicates the operation. Observability joins events using run and trace IDs.
+The gateway authenticates the caller and admits a scoped run. A worker reads the versioned configuration and [durable state](../glossary.md#durable-state), assembles a token-budgeted context, requests model output through an adapter, validates proposals and invokes approved tools. It stores observations, sources, operation IDs and usage. A separate approval service binds approval to the exact draft. The mutation service checks permission again and deduplicates the operation. Observability joins events using run and trace IDs.
 
 ## Threats and failure paths
 
@@ -36,6 +36,12 @@ Release with deterministic unit/contract tests, staged model and retrieval evalu
 Implement one small component at a time: first the read-only triage app in Lesson 10, then authorized retrieval and citations in Lessons 11–15, then the minimal MCP tool from Lesson 20. Add durable run state and exact approval before enabling any side effect. Finally integrate real tracing and evaluate the release bundle. Keep the offline suite fast and introduce provider-backed tests explicitly with cost limits.
 
 The reference is intentionally provider-neutral so you can map the components to Go services or a Python worker and your chosen deployment stack. Do not copy the toy in-memory data store into production. Write an architecture decision record explaining when MCP, a dynamic agent, multi-agent delegation and separate worker isolation are—or are not—needed.
+
+## Two details that are easy to miss
+
+**The operation key.** The lab uses tenant, run ID and operation. This protects retries inside one durable run, because the run ID survives a restart. It does not protect against a client that times out and starts a *new* run: that run has a new key and sends a second reply. Have the client send a stable request ID and create the run from it, so a repeated request returns the existing run. Do not use the draft text alone as the key, because regenerated wording would look like a new operation and a genuine repeat would be blocked.
+
+**The approval.** In the lab, an approval is only a payload hash, and anyone who knows the payload can calculate it. A real approval must be issued by a trusted service and also bind the approver's identity and authority, an expiry time and a single-use identifier (nonce) so it cannot be replayed.
 
 ## How the pieces fit together
 
@@ -54,6 +60,8 @@ flowchart TD
  H --> J
 ```
 
+*All the parts from earlier lessons in one system, with state and approval between the worker and any write.*
+
 ## Engineering example
 
 This offline capstone demonstrates the core policy boundary: scoped read, sourced draft, exact approval, one idempotent submission and audit events. Its fixtures deliberately stand in for model, retrieval and protocol integrations.
@@ -64,9 +72,10 @@ This offline capstone demonstrates the core policy boundary: scoped read, source
 The Python example is runnable with Python 3 and the standard library. It uses fictional records and deterministic inputs, not measured model output. It makes no network calls and incurs no API charges.
 :::
 
-Run `python3 examples/lessons/lesson_30.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_30.py)). Read the code before running it. The assertions encode the expected behavior.
+Run `python3 examples/lessons/lesson_30.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_30.py)). Read the code before running it. The assertions encode the expected behavior, so if you change an input, update the matching assertion too.
 
-```python title="lesson_30.py"
+```python title="Python — capstone policy boundary (lesson_30.py)"
+import json
 from hashlib import sha256
 
 tickets = {"T1": {"tenant": "A", "status": "open"}}
@@ -86,14 +95,14 @@ def prepare(run, tenant, ticket_id):
 
 def payload_hash(state):
     fields = (state["run"], state["tenant"], state["ticket"], state["body"])
-    import json
     return sha256(json.dumps(fields).encode()).hexdigest()
 
 def submit(state, verified_approval):
     key = (state["tenant"], state["run"], "submit")
     if verified_approval != payload_hash(state):
         raise PermissionError("invalid approval")
-    if tickets[state["ticket"]]["tenant"] != state["tenant"]:
+    ticket = tickets.get(state["ticket"])
+    if not ticket or ticket["tenant"] != state["tenant"]:
         raise PermissionError("tenant denied")
     if key in effects and effects[key] != verified_approval:
         raise ValueError("operation key conflict")
@@ -125,7 +134,7 @@ print("Audit:", audit)
 
 1. Draw the sequence for a read-only request and a separate approved submission.
 2. Run the capstone and add a missing-evidence case and a case that reuses a run ID with a different approved draft. The duplicate submission case is already covered.
-3. Replace one fixture at a time with a real adapter from Lessons 1, 12 and 20; run integration tests in a local or staged environment.
+3. Replace one fixture at a time: use the model client from Lesson 1, add retrieval that follows the Lesson 12 pattern, and use the MCP server from Lesson 20; run integration tests in a local or staged environment.
 4. Build a release manifest, at least ten labeled evaluation cases, a rollback plan and an SLO proposal. Compare a workflow with a dynamic controller before choosing autonomy.
 
 ### Capstone completion checklist

@@ -7,7 +7,7 @@ import Quiz from '@site/src/components/Quiz';
 
 # 17. Hosts, clients and servers
 
-**Applied · approximately 30 minutes**
+**Applied · approximately 10 minutes, plus exercises**
 
 **Prerequisites:** [Lesson 16: Why MCP exists and where it fits](../mcp/16-why-mcp.mdx). **Outcome:** Identify which process plays each MCP role.
 
@@ -21,7 +21,7 @@ import Quiz from '@site/src/components/Quiz';
 
 ## Three roles, not three models
 
-The host is the AI application that owns the user experience, model integration, connections, consent and context assembly. Its MCP client handles protocol messages for a server connection. The MCP server exposes capabilities backed by local or remote implementation. A host can maintain clients for different servers and selectively expose their tools to a model.
+The host is the AI application that owns the user experience, model integration, connections, consent and context assembly. Its [MCP](../glossary.md#mcp) client handles protocol messages for a server connection. The MCP server exposes capabilities backed by local or remote implementation. A host can maintain clients for different servers and selectively expose their tools to a model.
 
 The protocol uses JSON-RPC 2.0 messages: a request has a method, parameters where required and an ID; the associated response has the corresponding ID and a result or error. Notifications have no request ID and do not expect a response. Protocol editions differ in discovery and lifecycle details. Use the official specification and SDK that match your deployment; do not hardcode an initialization or discovery sequence based on a different edition.
 
@@ -32,6 +32,51 @@ For example, edition `2025-11-25` opens with an `initialize` handshake that nego
 Before relying on optional capabilities, negotiate or discover what versions and features are supported according to the applicable protocol edition. Ask a server to list tools only if it supports tools. Cache descriptors with a refresh strategy. For each requested operation, route the request to the correct server, handle transport and protocol errors, and associate the result with its original request.
 
 Servers may share tool names. A host can disambiguate them with its own routing metadata (for example, tickets:get_status), but the on-wire tool name must match the server descriptor. Never concatenate results from unrelated users or sessions.
+
+## The messages themselves
+
+These examples use edition `2026-07-28`. A tool call names the method, the tool and its arguments:
+
+```json title="JSON-RPC — tools/call request"
+{
+  "jsonrpc": "2.0",
+  "id": 2,
+  "method": "tools/call",
+  "params": {
+    "name": "get_status",
+    "arguments": {"ticket_id": "T1"},
+    "_meta": {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "io.modelcontextprotocol/clientCapabilities": {}
+    }
+  }
+}
+```
+
+The response repeats the `id`. That is the whole correlation mechanism: replies can arrive in any order, and the client matches them by ID.
+
+```json title="JSON-RPC — matching response"
+{
+  "jsonrpc": "2.0",
+  "id": 2,
+  "result": {
+    "resultType": "complete",
+    "content": [{"type": "text", "text": "ticket open"}],
+    "isError": false
+  }
+}
+```
+
+Failures arrive in two different places, and clients must check both:
+
+| Failure | Where it appears | Example |
+|---|---|---|
+| Protocol error | `error` instead of `result` | Unknown tool: code `-32602` |
+| Tool execution error | A normal `result` with `isError: true` | The ticket does not exist |
+
+Return execution errors to the model, which may correct its arguments. Protocol errors usually mean a bug or a version mismatch.
+
+A host creates one client for each server connection. Ten connected servers mean ten clients, each with its own state and failures.
 
 ## How the pieces fit together
 
@@ -52,6 +97,8 @@ sequenceDiagram
  C-->>H: Result
 ```
 
+*The client discovers what a server supports, lists its tools, then calls one the host approved.*
+
 ## Engineering example
 
 Two servers use the same tool name. The routing fixture ensures that selecting the ticket server cannot accidentally invoke the policy server. This is a host-side abstraction, not a live protocol session.
@@ -62,9 +109,9 @@ Two servers use the same tool name. The routing fixture ensures that selecting t
 The Python example is runnable with Python 3 and the standard library. It uses fictional records and deterministic inputs, not measured model output. It makes no network calls and incurs no API charges.
 :::
 
-Run `python3 examples/lessons/lesson_17.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_17.py)). Read the code before running it. The assertions encode the expected behavior.
+Run `python3 examples/lessons/lesson_17.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_17.py)). Read the code before running it. The assertions encode the expected behavior, so if you change an input, update the matching assertion too.
 
-```python title="lesson_17.py"
+```python title="Python — route calls between servers (lesson_17.py)"
 servers = {
     "tickets": {"get_status": lambda: "ticket open"},
     "policy": {"get_status": lambda: "policy active"},
@@ -97,8 +144,7 @@ print("Host route disambiguates equal tool names")
 
 ## Further reading
 
-- [MCP architecture](https://modelcontextprotocol.io/docs/2026-07-28/learn/architecture) — Understand the current protocol layers and roles.
-- [Official MCP Go SDK](https://go.sdk.modelcontextprotocol.io/) — Explore the same concepts in Go.
-- [Official MCP Python SDK](https://py.sdk.modelcontextprotocol.io/) — Use the SDK documentation for installation, version compatibility and client/server integration.
+- [MCP base protocol](https://modelcontextprotocol.io/specification/2026-07-28/basic) — Message formats, metadata and error codes.
+- [Changes in the 2026-07-28 edition](https://modelcontextprotocol.io/specification/2026-07-28/changelog) — What to check when moving from 2025-11-25.
 
 **Next:** [Lesson 18: Tools, resources and prompts](../mcp/18-primitives.mdx).

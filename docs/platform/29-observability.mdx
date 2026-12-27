@@ -7,7 +7,7 @@ import Quiz from '@site/src/components/Quiz';
 
 # 29. Tracing, observability, reliability and cost
 
-**Production design · approximately 30 minutes**
+**Production design · approximately 10 minutes, plus exercises**
 
 **Prerequisites:** [Lesson 28: Development lifecycle and evaluation gates](../platform/28-evaluation-gates.mdx). **Outcome:** Trace a run across inference, retrieval, tool and approval steps.
 
@@ -21,7 +21,7 @@ import Quiz from '@site/src/components/Quiz';
 
 ## A run is a distributed trace
 
-A trace follows one request/run across services. Spans represent operations such as model inference, retrieval, MCP tool invocation, queue scheduling and approval. Propagate trace and correlation IDs through service boundaries; relate spans to run ID, version and attempt. Logs capture structured events, metrics summarize aggregate behavior, and traces show the causal timeline.
+A trace follows one request/run across services. Spans represent operations such as model [inference](../glossary.md#inference), retrieval, MCP tool invocation, queue scheduling and approval. Propagate trace and correlation IDs through service boundaries; relate spans to run ID, version and attempt. Logs capture structured events, metrics summarize aggregate behavior, and traces show the causal timeline.
 
 For model calls, record model identifier, provider, outcome, reported usage and latency where allowed. For tool calls, include tool name, result status, timeout and authorization decision. Record safe IDs and redacted summaries rather than raw model prompts, credentials or customer documents by default. OpenTelemetry provides common instrumentation primitives; GenAI conventions evolve, so match the deployed instrumentation version.
 
@@ -49,6 +49,8 @@ sequenceDiagram
  W-->>G: Task outcome
 ```
 
+*One trace ID connects the gateway, worker, model and tool steps of a run.*
+
 ## Engineering example
 
 This synthetic trace has overlapping spans. Calculate wall time from the run boundaries; summing elapsed durations would double-count parallel work. Costs are fictional.
@@ -59,9 +61,9 @@ This synthetic trace has overlapping spans. Calculate wall time from the run bou
 The Python example is runnable with Python 3 and the standard library. It uses fictional records and deterministic inputs, not measured model output. It makes no network calls and incurs no API charges.
 :::
 
-Run `python3 examples/lessons/lesson_29.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_29.py)). Read the code before running it. The assertions encode the expected behavior.
+Run `python3 examples/lessons/lesson_29.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_29.py)). Read the code before running it. The assertions encode the expected behavior, so if you change an input, update the matching assertion too.
 
-```python title="lesson_29.py"
+```python title="Python — trace time and cost (lesson_29.py)"
 from decimal import Decimal
 spans = [
     {"name": "model", "start": 0, "end": 800, "cost": "0.005"},
@@ -94,7 +96,8 @@ assert cost == Decimal("0.008")
 
 ## Further reading
 
-- [OpenTelemetry documentation](https://opentelemetry.io/docs/) — Study tracing, metrics, context propagation and instrumentation.
-- [OpenTelemetry GenAI semantic conventions](https://github.com/open-telemetry/semantic-conventions-genai) — Inspect available conventions and check their stability for your runtime.
+- [OpenTelemetry GenAI semantic conventions](https://github.com/open-telemetry/semantic-conventions-genai) — Attribute names for model and agent spans; check their stability.
+- [Service level objectives](https://sre.google/sre-book/service-level-objectives/) — Choosing indicators and targets.
+- [Alerting on SLOs](https://sre.google/workbook/alerting-on-slos/) — Turning an error budget into useful alerts.
 
 **Next:** [Lesson 30: End-to-end reference architecture and capstone](../platform/30-capstone.mdx).
