@@ -82,7 +82,7 @@ if __name__ == "__main__":
 
 ### Optional: run a real MCP server
 
-Create a virtual environment (Python 3.11+), then install the official MCP Python SDK version 1.29.0 used for the local integration check. This example targets the SDK 1.x FastMCP interface; consult the official docs before migrating to another version. No model key is required.
+Create a virtual environment (Python 3.11+), then install the official MCP Python SDK version 1.29.0 used for the local integration check. This example targets the SDK 1.x FastMCP interface; SDK 2.x renames that interface, so this code does not run on it unchanged. SDK 1.29.0 uses protocol edition `2025-11-25`, including the `initialize` handshake described in Lesson 17. See the [SDK 1.x documentation](https://py.sdk.modelcontextprotocol.io/v1/) and the [migration guide](https://py.sdk.modelcontextprotocol.io/migration/). No model key is required.
 
 ```bash
 python3 -m venv .venv
