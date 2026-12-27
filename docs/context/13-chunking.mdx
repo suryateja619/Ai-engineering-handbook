@@ -71,7 +71,7 @@ assert any("manager" in c and "approval" in c for c in chunks)
 assert len(chunks) == 3
 ```
 
-1. Run with overlap=0 and inspect which condition is split.
+1. Run with overlap=0 and inspect which condition is split. The final assertions are expected to fail because they encode the overlap=2 result.
 2. Choose a chunk boundary that retains the phrase “manager approval for privileged roles”.
 3. Describe how to delete all chunks for a revoked document version.
 

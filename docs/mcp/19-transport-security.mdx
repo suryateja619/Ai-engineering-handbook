@@ -29,7 +29,7 @@ Choice depends on process ownership, deployment topology, authentication and ope
 
 Authentication establishes who or what is calling. Authorization determines whether that caller may perform this operation on this record. Remote MCP authorization schemes can use OAuth-based access tokens according to the protocol and server configuration; use supported SDKs, validate token audience, issuer, signature and expiry, and request narrow scopes. Do not forward an incoming credential to unrelated downstream services; obtain a properly scoped credential for that service.
 
-For stdio, configure environment credentials carefully and isolate the process. For HTTP, validate origins where required, protect against DNS rebinding in local deployments, and enforce resource-level ACLs in handlers. Logs must redact secrets. Untrusted tool results can still contain prompt injection. The local sandbox and network gateway should enforce independent limits.
+For stdio, configure environment credentials carefully and isolate the process. For Streamable HTTP, servers must validate the `Origin` header to prevent DNS rebinding (a malicious web page reaching a local server through the browser), and local servers should bind only to localhost. Authenticate remote callers and enforce resource-level ACLs in handlers. Logs must redact secrets. Untrusted tool results can still contain prompt injection. The local sandbox and network gateway should enforce independent limits.
 
 ## How the pieces fit together
 

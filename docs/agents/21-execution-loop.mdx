@@ -73,7 +73,7 @@ else:
 assert observations == ["T1 open"]
 ```
 
-1. Replace finish with repeated reads and verify the step budget stops the run.
+1. Set `proposals = iter(["read_ticket"] * 3)` and verify the step budget stops the run with a `RuntimeError`.
 2. Add an unrecognized mutation action and verify it is rejected.
 3. Identify a fixed workflow that would solve this task more simply.
 

@@ -23,7 +23,9 @@ import Quiz from '@site/src/components/Quiz';
 
 The host is the AI application that owns the user experience, model integration, connections, consent and context assembly. Its MCP client handles protocol messages for a server connection. The MCP server exposes capabilities backed by local or remote implementation. A host can maintain clients for different servers and selectively expose their tools to a model.
 
-The protocol uses JSON-RPC-style messages: a request has a method, parameters where required and an ID; the associated response has the corresponding ID and a result or error. Notifications have no request ID and do not expect a response. Protocol editions differ in discovery and lifecycle details. Use the official specification and SDK that match your deployment; do not hardcode an initialization or discovery sequence based on a different edition.
+The protocol uses JSON-RPC 2.0 messages: a request has a method, parameters where required and an ID; the associated response has the corresponding ID and a result or error. Notifications have no request ID and do not expect a response. Protocol editions differ in discovery and lifecycle details. Use the official specification and SDK that match your deployment; do not hardcode an initialization or discovery sequence based on a different edition.
+
+For example, edition `2025-11-25` opens with an `initialize` handshake that negotiates version and capabilities. Edition `2026-07-28` removes that handshake: each request carries its protocol version and client capabilities, and a client may call `server/discover` first to learn what the server supports. The diagram below shows the newer flow with that optional discovery step.
 
 ## Discover, route, correlate
 

@@ -27,7 +27,7 @@ A checkpoint allows a worker to resume at a known point. The full conversation m
 
 ## Idempotency and uncertain outcomes
 
-If a worker sends a mutation and crashes before saving success, retrying can duplicate the side effect. Use a stable idempotency key per intended operation, scoped to the tenant and payload; the backend should atomically deduplicate or support reconciliation. A timeout does not prove the action failed. Query its status using the operation key before retrying.
+If a worker sends a mutation and crashes before saving success, retrying can duplicate the side effect. Use a stable idempotency key per intended operation, scoped to the tenant. Store the payload (or its digest) with the key and reject reuse with a different payload; the backend should atomically deduplicate or support reconciliation. A timeout does not prove the action failed. Query its status using the operation key before retrying.
 
 Exactly-once execution across a distributed system is not a default property. Design for at-least-once delivery with idempotent effects, transaction boundaries, leases/fencing for concurrent workers and durable outbox patterns when appropriate. Do not checkpoint uncommitted side effects as complete.
 

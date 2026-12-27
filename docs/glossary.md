@@ -78,8 +78,21 @@ An explicit pass/fail decision based on quality, safety and operational metrics.
 | Training | Adjusting model parameters to optimize training objectives. |
 | Context | The information supplied to the model for the current computation. |
 | Hallucination | A generated claim that is false or unsupported by the available evidence. |
-| Tool calling | An application provides tools and a model requests one; trusted application code decides whether and how to execute it. |
-| MCP | Model Context Protocol, a standard interface for connecting AI applications to tools and context. |
-| RAG | Retrieval-augmented generation: retrieve relevant evidence and supply it to the model for generation. |
+| Attention | A learned mechanism that combines information from permitted context positions. See [Lesson 3](./foundations/03-transformers.mdx). |
+| Logit | A raw model score for a candidate token before conversion to a probability. See [Lesson 3](./foundations/03-transformers.mdx). |
+| KV cache | Stored attention keys and values reused while generating later tokens. See [Lesson 3](./foundations/03-transformers.mdx). |
+| Entailment | Whether evidence logically supports a claim, beyond being about the same topic. See [Lesson 5](./foundations/05-training.mdx). |
+| Prompt injection | Untrusted text that a model may follow as if it were an instruction. See [Lesson 6](./applications/06-messages.mdx). |
+| Temperature | A decoding setting that sharpens or flattens the token distribution. See [Lesson 7](./applications/07-structured-outputs.mdx). |
+| Top-p | Sampling from a smallest high-probability token set that reaches a cumulative probability threshold. See [Lesson 7](./applications/07-structured-outputs.mdx). |
+| TTFT | Time to first token: the delay before streamed output begins. See [Lesson 9](./applications/09-streaming-cost.mdx). |
+| ANN | Approximate nearest-neighbor search, which trades some recall for speed. See [Lesson 11](./context/11-vector-search.mdx). |
+| Recall@k and precision@k | The share of relevant items found in the top k, and the share of the top k that is relevant. See [Lesson 11](./context/11-vector-search.mdx). |
+| Chunking | Splitting documents into smaller searchable units. See [Lesson 13](./context/13-chunking.mdx). |
+| MCP host, client and server | The AI application, its protocol connection, and the program exposing capabilities. See [Lesson 17](./mcp/17-hosts-clients-servers.mdx). |
+| Lease and fencing | Time-limited ownership of work, and a check that rejects writes from an outdated owner. See [Lesson 23](./agents/23-durable-state.mdx). |
+| A2A | Agent2Agent, a protocol for exchanging tasks and messages between independent agents. See [Lesson 24](./agents/24-multi-agent.mdx). |
+| Control plane and data plane | Management of versions, policy and configuration, versus execution of runs. See [Lesson 26](./platform/26-runtime.mdx). |
+| Canary | A limited release used to detect problems before full rollout. See [Lesson 28](./platform/28-evaluation-gates.mdx). |
 
 [Return to the learning roadmap](./roadmap.md).
