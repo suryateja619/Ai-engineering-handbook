@@ -13,7 +13,7 @@ import {DeliveryTrainingDemo, DeliveryInferenceDemo} from '@site/src/components/
 
 **Prerequisites:** Basic software/API development. **Outcome:** Explain how an LLM works and inspect a model response with text, stop reason and [token](../glossary.md#token) usage. Allow extra time for one-time model setup.
 
-<small>Last reviewed and updated: December 25, 2026 · [Report feedback or an issue](https://github.com/suryateja619/Ai-engineering-handbook/issues)</small>
+<small>Last reviewed and updated: December 27, 2026 · [Report feedback or an issue](https://github.com/suryateja619/Ai-engineering-handbook/issues)</small>
 
 A large language model (LLM) is not a database, rules engine, or [agent](../glossary.md#agent) on its own.
 
@@ -188,6 +188,8 @@ print(predicted_minutes)  # 40
 
 The input changes; the learned parameters stay fixed.
 
+Six miles is outside the 1–5 mile training range, so this prediction is an **extrapolation**: it assumes the same linear pattern continues. Real models can be much less reliable on inputs unlike their training data.
+
 ### The backend engineering perspective
 
 ```mermaid
@@ -255,6 +257,7 @@ flowchart TB
     E --> F[Observe result]
     F --> B
     D -->|No| G[Reject or request approval]
+    G -->|Decision or feedback| B
     C -->|Done| H[Return answer]
 ```
 
@@ -363,7 +366,7 @@ print(result["finish_reason"])
 print(result["usage"])
 ```
 
-Your result will differ from the illustration.
+Your result will differ from the illustration. If the text is empty and `finish_reason` is `length`, a reasoning model may have used the entire 128-token cap before writing a visible answer. Raise `max_completion_tokens` in `examples/model_call.py` or choose a non-reasoning model.
 
 ### Build exercise: predict, run, compare
 
