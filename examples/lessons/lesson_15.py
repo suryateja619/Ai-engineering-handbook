@@ -3,7 +3,7 @@ edges = {
     ("Atlas", "depends_on"): "Auth",
     ("Auth", "owned_by"): "Identity",
 }
-def owner(ticket):
+def owner_path(ticket):
     path = [ticket]
     for relation in ("concerns", "depends_on", "owned_by"):
         next_id = edges.get((path[-1], relation))
@@ -12,6 +12,7 @@ def owner(ticket):
         path.append(next_id)
     return path
 
-print(owner("T1"))
-assert owner("T1") == ["T1", "Atlas", "Auth", "Identity"]
-assert owner("T2") is None
+path = owner_path("T1")
+print("Owner:", path[-1], "via", path)
+assert path == ["T1", "Atlas", "Auth", "Identity"]
+assert owner_path("T2") is None

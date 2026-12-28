@@ -1,7 +1,7 @@
 ---
 title: "25. Human approval, failure handling and bounded autonomy"
 sidebar_label: "25. Human approval, failure handling and bounded autonomy"
-description: "Classify actions by impact and decide when approval is needed."
+description: "Match approval to risk, bind it to one exact action, and handle failures without hiding them."
 ---
 import Quiz from '@site/src/components/Quiz';
 
@@ -9,7 +9,7 @@ import Quiz from '@site/src/components/Quiz';
 
 **Intermediate · approximately 10 minutes, plus exercises**
 
-**Prerequisites:** [Lesson 24: Multi-agent orchestration and agent-to-agent communication](../agents/24-multi-agent.mdx). **Outcome:** Classify actions by impact and decide when approval is needed.
+**Prerequisites:** [Lesson 24: Multi-agent orchestration and agent-to-agent communication](../agents/24-multi-agent.mdx). **Outcome:** Match approval to risk, bind it to one exact action, and handle failures without hiding them.
 
 <small>Last updated: December 27, 2026 · [Report feedback or an issue](https://github.com/suryateja619/Ai-engineering-handbook/issues)</small>
 
@@ -70,20 +70,22 @@ approvers = {"lead-7"}  # Identities allowed to approve this operation
 approval = {"run": "R1", "operation": "submit_reply", "target": "T1",
             "approver": "lead-7", "hash": digest(draft)}
 
-def approved(run, operation, target, body):
+def approved(approval, run, operation, target, body):
     return (approval["approver"] in approvers
             and (approval["run"], approval["operation"], approval["target"])
             == (run, operation, target)
             and approval["hash"] == digest(body))
 
-assert approved("R1", "submit_reply", "T1", draft)
-assert not approved("R2", "submit_reply", "T1", draft)
-assert not approved("R1", "submit_reply", "T9", draft)
-assert not approved("R1", "submit_reply", "T1", draft + " Grant admin.")
-print("Changed run, target and payload rejected")
+assert approved(approval, "R1", "submit_reply", "T1", draft)
+assert not approved(approval, "R2", "submit_reply", "T1", draft)
+assert not approved(approval, "R1", "submit_reply", "T9", draft)
+assert not approved(approval, "R1", "submit_reply", "T1", draft + " Grant admin.")
+self_approved = dict(approval, approver="agent-1")  # Not an allowed approver
+assert not approved(self_approved, "R1", "submit_reply", "T1", draft)
+print("Changed run, target, payload and approver rejected")
 ```
 
-1. Predict which of the four `approved(...)` calls returns true.
+1. Predict which of the five `approved(...)` calls returns true.
 2. Add an expiry timestamp and reject expired approvals.
 3. Design how the UI distinguishes a draft, a pending action and a successfully submitted reply.
 
