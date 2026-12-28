@@ -1,7 +1,7 @@
 ---
 title: "15. Knowledge graphs and grounding evaluation"
 sidebar_label: "15. Knowledge graphs and grounding evaluation"
-description: "Represent entities and relationships as a graph."
+description: "Answer multi-step questions with a graph, and measure whether each claim is supported by evidence."
 ---
 import Quiz from '@site/src/components/Quiz';
 
@@ -9,7 +9,7 @@ import Quiz from '@site/src/components/Quiz';
 
 **Applied · approximately 10 minutes, plus exercises**
 
-**Prerequisites:** [Lesson 14: Context engineering and memory](../context/14-context-memory.mdx). **Outcome:** Represent entities and relationships as a graph.
+**Prerequisites:** [Lesson 14: Context engineering and memory](../context/14-context-memory.mdx). **Outcome:** Answer multi-step questions with a graph, and measure whether each claim is supported by evidence.
 
 <small>Last updated: December 27, 2026 · [Report feedback or an issue](https://github.com/suryateja619/Ai-engineering-handbook/issues)</small>
 
@@ -59,7 +59,7 @@ flowchart LR
 
 ## Engineering example
 
-The miniature graph is a dictionary of typed edges. The deterministic path shows which team owns the service related to the ticket; a production graph would include access constraints and provenance per edge.
+The miniature graph is a dictionary of typed edges. The function returns the whole path, not only the owner, so you can check how the answer was reached; a production graph would include access constraints and provenance per edge.
 
 ## Build exercise
 
@@ -75,7 +75,7 @@ edges = {
     ("Atlas", "depends_on"): "Auth",
     ("Auth", "owned_by"): "Identity",
 }
-def owner(ticket):
+def owner_path(ticket):
     path = [ticket]
     for relation in ("concerns", "depends_on", "owned_by"):
         next_id = edges.get((path[-1], relation))
@@ -84,9 +84,10 @@ def owner(ticket):
         path.append(next_id)
     return path
 
-print(owner("T1"))
-assert owner("T1") == ["T1", "Atlas", "Auth", "Identity"]
-assert owner("T2") is None
+path = owner_path("T1")
+print("Owner:", path[-1], "via", path)
+assert path == ["T1", "Atlas", "Auth", "Identity"]
+assert owner_path("T2") is None
 ```
 
 1. Add a different application’s path and confirm its owner.

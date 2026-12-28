@@ -1,7 +1,7 @@
 ---
 title: "21. Workflows versus agents and the execution loop"
 sidebar_label: "21. Workflows versus agents and the execution loop"
-description: "Distinguish developer-defined workflows from dynamic model-directed agents."
+description: "Decide between a workflow and an agent, and build a loop that stops safely and reports incomplete work."
 ---
 import Quiz from '@site/src/components/Quiz';
 
@@ -9,7 +9,7 @@ import Quiz from '@site/src/components/Quiz';
 
 **Intermediate · approximately 10 minutes, plus exercises**
 
-**Prerequisites:** [Lesson 20: Build and inspect a minimal MCP server](../mcp/20-mcp-server-lab.mdx). **Outcome:** Distinguish developer-defined workflows from dynamic model-directed agents.
+**Prerequisites:** [Lesson 20: Build and inspect a minimal MCP server](../mcp/20-mcp-server-lab.mdx). **Outcome:** Decide between a workflow and an agent, and build a loop that stops safely and reports incomplete work.
 
 <small>Last updated: December 27, 2026 · [Report feedback or an issue](https://github.com/suryateja619/Ai-engineering-handbook/issues)</small>
 
@@ -27,7 +27,13 @@ A support triage workflow might always classify, fetch policy, then draft. An ag
 
 ## The bounded execution loop
 
-A controller maintains goal, state, permitted actions and remaining budgets. At each step it supplies context to the model, parses the proposed action, validates and authorizes it, executes it, then records the observation. It stops on a valid final result, human handoff, retry limit, deadline or budget exhaustion. The controller owns termination and permissions, not the model.
+A controller maintains goal, state, permitted actions and remaining budgets. Each step has three phases, and the last one feeds the next step:
+
+1. **Observe.** Give the model the goal, current state and latest results.
+2. **Decide.** The model proposes an action. The controller parses, validates and authorizes it.
+3. **Act.** The controller executes the action and records the result, which becomes the next observation.
+
+The loop stops on a valid final result, human handoff, retry limit, deadline or budget exhaustion. The controller owns termination and permissions, not the model.
 
 Treat the model as a proposer. Every action must have a narrow contract; reject unknown operations. A repeated error or unchanged state can indicate a loop. Track progress and report incomplete work honestly rather than falsely announcing success.
 
@@ -49,7 +55,7 @@ flowchart TD
 
 ## Engineering example
 
-The fictional assistant chooses a ticket read, then returns a final answer. A fixed sequence of proposed actions simulates a model so the control loop can be tested without API calls. If the proposals stop before `finish`, the run is reported as incomplete, not successful.
+The fictional assistant chooses a ticket read, then returns a final answer. A fixed sequence of proposed actions simulates a model so the control loop can be tested without API calls. If the proposals stop before `finish`, the run is reported as incomplete, not successful. An action that is not allowed stops the run and keeps the observations.
 
 ## Build exercise
 
@@ -69,20 +75,22 @@ def run(proposals, max_steps=3):
         if action == "finish":
             return "completed", observations
         if action != "read_ticket":
-            raise PermissionError("unknown action")
+            return "stopped: action not allowed", observations
         observations.append("T1 open")
     return "incomplete: step budget exhausted", observations
 
 assert run(["read_ticket", "finish"]) == ("completed", ["T1 open"])
 # The proposer going silent is not success.
 assert run(["read_ticket"]) == ("incomplete: no proposal", ["T1 open"])
+# A denied action stops the run but keeps the evidence collected so far.
+assert run(["read_ticket", "delete_ticket"]) == ("stopped: action not allowed", ["T1 open"])
 assert run(["read_ticket"] * 4)[0] == "incomplete: step budget exhausted"
 print(run(["read_ticket", "finish"]))
 print(run(["read_ticket"]))
 ```
 
 1. Predict the result of `run(["read_ticket", "read_ticket", "finish"])`, then of the same call with `max_steps=2`.
-2. Add an unrecognized mutation action and verify it is rejected.
+2. Allow a second read-only action, `read_policy`, and test it. Confirm that `delete_ticket` still stops the run.
 3. Identify a fixed workflow that would solve this task more simply.
 
 

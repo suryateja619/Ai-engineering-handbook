@@ -1,7 +1,7 @@
 ---
 title: "8. Function calling and tool execution"
 sidebar_label: "8. Function calling and tool execution"
-description: "Describe the model-to-tool-call round trip."
+description: "Complete a tool-call round trip in which your application validates, authorizes and limits every call."
 ---
 import Quiz from '@site/src/components/Quiz';
 
@@ -9,7 +9,7 @@ import Quiz from '@site/src/components/Quiz';
 
 **Applied · approximately 10 minutes, plus exercises**
 
-**Prerequisites:** [Lesson 7: Sampling, temperature and structured outputs](../applications/07-structured-outputs.mdx). **Outcome:** Describe the model-to-tool-call round trip.
+**Prerequisites:** [Lesson 7: Sampling, temperature and structured outputs](../applications/07-structured-outputs.mdx). **Outcome:** Complete a tool-call round trip in which your application validates, authorizes and limits every call.
 
 <small>Last updated: December 27, 2026 · [Report feedback or an issue](https://github.com/suryateja619/Ai-engineering-handbook/issues)</small>
 
@@ -114,14 +114,14 @@ def dispatch(call, tenant):
     if call.get("name") != "get_ticket":
         raise PermissionError("tool denied")
     args = call.get("arguments")
-    if not isinstance(args, dict) or set(args) != {"id"} or not isinstance(args["id"], str):
+    if not isinstance(args, dict) or set(args) != {"ticket_id"} or not isinstance(args["ticket_id"], str):
         raise ValueError("invalid arguments")
-    ticket = tickets.get(args["id"])
+    ticket = tickets.get(args["ticket_id"])
     if not ticket or ticket["tenant"] != tenant:
         raise PermissionError("ticket unavailable")
     return {"status": ticket["status"]}
 
-call = {"name": "get_ticket", "arguments": {"id": "T1"}}
+call = {"name": "get_ticket", "arguments": {"ticket_id": "T1"}}
 assert dispatch(call, "A") == {"status": "open"}
 try:
     dispatch(call, "B")

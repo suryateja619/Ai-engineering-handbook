@@ -1,7 +1,7 @@
 ---
 title: "10. Build and evaluate a small LLM application"
 sidebar_label: "10. Build and evaluate a small LLM application"
-description: "Build a testable support triage application boundary."
+description: "Build a testable triage application and judge its quality with labeled cases and honest uncertainty."
 ---
 import Quiz from '@site/src/components/Quiz';
 
@@ -9,7 +9,7 @@ import Quiz from '@site/src/components/Quiz';
 
 **Applied · approximately 10 minutes, plus exercises**
 
-**Prerequisites:** [Lesson 9: Streaming, caching, latency and cost](../applications/09-streaming-cost.mdx). **Outcome:** Build a testable support triage application boundary.
+**Prerequisites:** [Lesson 9: Streaming, caching, latency and cost](../applications/09-streaming-cost.mdx). **Outcome:** Build a testable triage application and judge its quality with labeled cases and honest uncertainty.
 
 <small>Last updated: December 27, 2026 · [Report feedback or an issue](https://github.com/suryateja619/Ai-engineering-handbook/issues)</small>
 
@@ -102,7 +102,7 @@ assert score == len(cases)
 
 ## Check your understanding
 
-<Quiz questions={[{"question": "Your classifier passes 47 of 50 cases, and a new prompt passes 48 of 50. What should you conclude?", "options": ["The new prompt is better, because it passed more of the same cases.", "Both are ready for release, because they are above 90%.", "The new prompt is 2% more accurate on real tickets.", "The difference is too small to show that either is better."], "correct": 3, "explanation": "One case in 50 is well within sampling noise. Use more cases, and compare which cases changed."}, {"question": "All offline tests pass with a fake model that returns fixed JSON. What have you shown?", "options": ["The prompt is clear enough for the chosen model.", "Your code handles those particular replies correctly.", "The categories are accurate for typical tickets.", "The real model will return JSON in the same format as the fake."], "correct": 1, "explanation": "A fake model tests plumbing. Only calls to the real model can measure its format, prompt following or accuracy."}, {"question": "A test scores 92% overall. By category: hardware 98% of 400 cases, security 40% of 25 cases. What should you do?", "options": ["Average the two rates and compare 69% with the target.", "Release, because 92% is above the agreed target.", "Block release until the security result is fixed.", "Remove the security cases, because the group is too small."], "correct": 2, "explanation": "A strong average can hide a serious weak group. Twenty-five cases is a small sample, but 40% is far too low to ignore."}, {"question": "You improve a prompt by copying six failing test cases into it as examples. The score rises on the same test set. Why is that misleading?", "options": ["The test now measures cases that the prompt already contains.", "The fake model cannot read the examples in the prompt.", "Examples in a prompt change the model's weights for later tests.", "Six examples are too few to have any effect on the output."], "correct": 0, "explanation": "Those cases are no longer held out. Keep separate examples for the prompt, and measure on cases it has never seen."}]}/>
+<Quiz questions={[{"question": "Your classifier passes 47 of 50 cases, and a new prompt passes 48 of 50. What should you conclude?", "options": ["The new prompt is better, because it passed more of the same cases.", "Both are ready for release, because they are above 90%.", "The new prompt is 2% more accurate on real tickets.", "The difference is too small to show that either is better."], "correct": 3, "explanation": "One case in 50 is well within sampling noise. Use more cases, and compare which cases changed."}, {"question": "All offline tests pass with a fake model that returns fixed JSON. What have you shown?", "options": ["The prompt is clear enough for the chosen model.", "Your code handles those particular replies correctly.", "The categories are accurate for typical tickets.", "The real model will return JSON in the same format as the fake."], "correct": 1, "explanation": "A fake model tests plumbing. Only calls to the real model can measure its format, prompt following or accuracy."}, {"question": "A test scores 95% overall. By category: hardware 98% of 400 cases, security 40% of 25 cases. What should you do?", "options": ["Average the two rates and compare 69% with the target.", "Release, because 95% is above the agreed target.", "Block release until the security result is fixed.", "Remove the security cases, because the group is too small."], "correct": 2, "explanation": "A strong average can hide a serious weak group. Twenty-five cases is a small sample, but 40% is far too low to ignore."}, {"question": "You improve a prompt by copying six failing test cases into it as examples. The score rises on the same test set. Why is that misleading?", "options": ["The test now measures cases that the prompt already contains.", "The fake model cannot read the examples in the prompt.", "Examples in a prompt change the model's weights for later tests.", "Six examples are too few to have any effect on the output."], "correct": 0, "explanation": "Those cases are no longer held out. Keep separate examples for the prompt, and measure on cases it has never seen."}]}/>
 
 ## Key takeaways
 

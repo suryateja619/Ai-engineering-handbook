@@ -1,7 +1,7 @@
 ---
 title: "9. Streaming, caching, latency and cost"
 sidebar_label: "9. Streaming, caching, latency and cost"
-description: "Distinguish perceived latency from total completion time."
+description: "Read a stream safely, measure latency, estimate cost, and choose the right caching layer."
 ---
 import Quiz from '@site/src/components/Quiz';
 
@@ -9,7 +9,7 @@ import Quiz from '@site/src/components/Quiz';
 
 **Applied · approximately 10 minutes, plus exercises**
 
-**Prerequisites:** [Lesson 8: Function calling and tool execution](../applications/08-function-calling.mdx). **Outcome:** Distinguish perceived latency from total completion time.
+**Prerequisites:** [Lesson 8: Function calling and tool execution](../applications/08-function-calling.mdx). **Outcome:** Read a stream safely, measure latency, estimate cost, and choose the right caching layer.
 
 <small>Last updated: December 27, 2026 · [Report feedback or an issue](https://github.com/suryateja619/Ai-engineering-handbook/issues)</small>
 
@@ -53,7 +53,7 @@ Append each `delta.content` to build the text. The usage event is sent only if t
 
 Provider rules change, so treat these OpenAI figures (checked December 2026) as examples:
 
-- **Prompt caching** starts at 1,024 tokens on current models. Cached entries last at least 30 minutes by default. Writing to the cache costs 1.25 times the normal input rate and later reads are discounted, so it pays off only when a prefix is reused. Put stable content, such as policy and tool definitions, first.
+- **Prompt caching** on GPT-5.6 and later starts at 1,024 tokens, and cached entries last at least 30 minutes by default. On these models, tokens written to the cache cost 1.25 times the normal input rate, or 2.5 times for the optional 12-hour lifetime. Later reads are discounted, so caching pays off only when a prefix is reused. Earlier OpenAI models have no write charge and follow different minimums and lifetimes. Put stable content, such as policy and tool definitions, first.
 - **Batch processing** costs 50% less in exchange for a completion window of up to 24 hours. It suits offline evaluations, not a waiting user.
 
 ## How the pieces fit together

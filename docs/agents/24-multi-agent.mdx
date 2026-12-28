@@ -1,7 +1,7 @@
 ---
 title: "24. Multi-agent orchestration and agent-to-agent communication"
 sidebar_label: "24. Multi-agent orchestration and agent-to-agent communication"
-description: "Compare a single agent, supervisor-worker and peer collaboration."
+description: "Decide when several agents are worth their cost, and enforce a contract on every handoff."
 ---
 import Quiz from '@site/src/components/Quiz';
 
@@ -9,7 +9,7 @@ import Quiz from '@site/src/components/Quiz';
 
 **Intermediate · approximately 10 minutes, plus exercises**
 
-**Prerequisites:** [Lesson 23: Agent state, memory and durable execution](../agents/23-durable-state.mdx). **Outcome:** Compare a single agent, supervisor-worker and peer collaboration.
+**Prerequisites:** [Lesson 23: Agent state, memory and durable execution](../agents/23-durable-state.mdx). **Outcome:** Decide when several agents are worth their cost, and enforce a contract on every handoff.
 
 <small>Last updated: December 27, 2026 · [Report feedback or an issue](https://github.com/suryateja619/Ai-engineering-handbook/issues)</small>
 
@@ -58,6 +58,9 @@ The Python example is runnable with Python 3 and the standard library. It uses f
 Run `python3 examples/lessons/lesson_24.py` from the repository root ([source code](https://github.com/suryateja619/Ai-engineering-handbook/blob/main/examples/lessons/lesson_24.py)). Read the code before running it. The assertions encode the expected behavior, so if you change an input, update the matching assertion too.
 
 ```python title="Python — validate worker results (lesson_24.py)"
+class BudgetExceeded(Exception):
+    pass
+
 assigned = {
     "ticket": {"source": "T1", "deadline_ms": 500, "budget": 2},
     "policy": {"source": "P2", "deadline_ms": 500, "budget": 2},
@@ -75,9 +78,10 @@ def accept(results):
         contract = assigned.get(task)
         if not contract or contract["source"] != result["source"] or task in validated:
             raise ValueError("unexpected or duplicate result")
-        if (result["elapsed_ms"] > contract["deadline_ms"]
-                or result["calls"] > contract["budget"]):
-            raise TimeoutError("deadline or budget exceeded")
+        if result["elapsed_ms"] > contract["deadline_ms"]:
+            raise TimeoutError("deadline exceeded")
+        if result["calls"] > contract["budget"]:
+            raise BudgetExceeded("call budget exceeded")
         validated[task] = result["fact"]
     if validated.keys() != assigned.keys():
         raise ValueError("missing result")
@@ -90,6 +94,12 @@ except TimeoutError:
     print("Late result rejected")
 else:
     raise AssertionError("late result accepted")
+try:
+    accept([results[0], dict(results[1], calls=3)])
+except BudgetExceeded:
+    print("Over-budget result rejected")
+else:
+    raise AssertionError("over-budget result accepted")
 ```
 
 1. Change a source to an unassigned ID and verify rejection.
